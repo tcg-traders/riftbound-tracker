@@ -3,8 +3,11 @@
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const Core = require("./core.js"), Funds = require("./funds.js"), { AFFILIATE_PREFIX, IMPACT_TAG, SUPABASE } = require("./config.js");
 const OUT = "_site", NAME = "Riftbound Price Tracker", RECAPS_FROM = "2026-12-04"; // recaps cover each week ending Friday
-const [owner, repo] = (process.env.GITHUB_REPOSITORY || "tcg-traders/riftbound-tracker").split("/");
-const SITE = process.env.SITE_URL || `https://${owner.toLowerCase()}.github.io/${repo}/`; // set SITE_URL when you move to your own domain
+const [owner, repo] = (process.env.GITHUB_REPOSITORY || "tcg-traders/tcg-traders.github.io").split("/");
+const SITE = process.env.SITE_URL || `https://${owner.toLowerCase()}.github.io/${/\.github\.io$/i.test(repo) ? "" : repo + "/"}`; // set SITE_URL when you move to your own domain
+
+// The site used to live in this folder. Old links there are sent on to the same page here.
+const OLD = "/riftbound-tracker/", MOVED = new URL(SITE).pathname === OLD ? "" : `<script>(function(l,o){if(l.pathname.indexOf(o)===0)l.replace(${JSON.stringify(new URL(SITE).pathname)}+l.pathname.slice(o.length)+l.search+l.hash)})(location,${JSON.stringify(OLD)})</script>\n`;
 
 const read = f => JSON.parse(fs.readFileSync(f, "utf8"));
 const latest = read("data/latest.json"), D = Funds.prepare(latest, read("data/series.json"));
@@ -28,7 +31,7 @@ const urls = [];
 function write(p, text) { const f = path.join(OUT, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); }
 function page(p, o) { // p: "" or "card/x/"; o: title, desc, main, after, image, app, hidden
   const up = o.up || "../".repeat(p.split("/").length - 1) || "./", url = SITE + p, title = o.title ? `${o.title} | ${NAME}` : NAME;
-  const head = o.hidden ? '<meta name="robots" content="noindex">\n' : `<meta name="description" content="${esc(o.desc)}">
+  const head = o.hidden ? '<meta name="robots" content="noindex">\n' + (o.head || "") : `<meta name="description" content="${esc(o.desc)}">
 <link rel="canonical" href="${esc(url)}">
 <meta property="og:title" content="${esc(o.title || NAME)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:type" content="website">${o.image ? `<meta property="og:image" content="${esc(o.image)}"><meta name="twitter:card" content="${o.wide ? "summary_large_image" : "summary"}">` : ""}
 `;
@@ -182,7 +185,8 @@ page("", {
   main: `<h1 class="title">Riftbound card prices and collection tracking</h1><p>Daily price charts for ${cards.length.toLocaleString("en-US")} Riftbound cards, updated ${day(today)}.</p><p><a href="your-own-index/">build your own index</a> to track your collection, a deck or every card of one champion.</p><h2>Most valuable cards</h2>${links(topCards, "", true)}`
 });
 // Any other address: the app works out what was meant, for example a card whose name has changed.
-page("404.html", { title: "Page not found", hidden: true, up: new URL(SITE).pathname, main: '<div class="empty">Loading…</div>' });
+page("404.html", { title: "Page not found", hidden: true, head: MOVED, up: new URL(SITE).pathname, main: '<div class="empty">Loading…</div>' });
+if (MOVED) write(OLD.slice(1) + "index.html", `<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>${NAME}</title><link rel="canonical" href="${SITE}">\n${MOVED}</head><body><a href="${SITE}">${NAME} has moved here</a></body></html>\n`);
 for (const f of ASSETS) write(f, fs.readFileSync(f));
 for (const f of ["latest.json", "series.json", "text.json"]) if (fs.existsSync("data/" + f)) write("data/" + f, fs.readFileSync("data/" + f));
 for (const f of ["icon.svg", "fonts/geist.woff2", "fonts/bricolage.woff2"]) write(f, fs.readFileSync(f));
