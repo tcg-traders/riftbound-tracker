@@ -140,7 +140,15 @@ function rangeText() {
   var days = RANGES.filter(function (r) { return r[0] === st.range; })[0][1];
   if (days !== Infinity && Date.parse(DATES[from]) > Date.parse(DATES[DATES.length - 1]) - days * 864e5) return "since " + day(DATES[from], true);
   return { "1W": "past week", "1M": "past month", "3M": "past 3 months", "6M": "past 6 months", "1Y": "past year", "Max": "since " + day(DATES[0], true) }[st.range]; }
-function thumb(c) { return '<span class="thumb">' + (/^https:\/\//.test(c.img) ? '<img loading="lazy" alt="" src="' + esc(c.img) + '" onerror="this.remove()">' : "") + "</span>"; }
+function pic(c, src, extra) { return /^https:\/\//.test(src) ? '<img alt="" loading="lazy" data-c="' + esc(c.id) + '" src="' + esc(src) + '"' + (extra || "") + ">" : ""; }
+function thumb(c) { return '<span class="thumb">' + pic(c, c.img) + "</span>"; }
+/* a picture that won't load: try the small size, then the same card's other printings, then leave its name showing */
+document.addEventListener("error", function (e) {
+  var i = e.target, c = i && i.dataset && BY[i.dataset.c]; if (!c) return;
+  var next = (i.dataset.next ? i.dataset.next.split(" ") : [c.img].concat((BASES[c.base] || []).filter(function (x) { return x !== c && c.no && x.no === c.no; }).map(function (x) { return x.img; }))).filter(function (u) { return u && u !== i.src; });
+  if (!next.length) { i.remove(); return; }
+  i.dataset.next = next.slice(1).join(" ") || " "; i.src = next[0];
+}, true);
 function cardRow(c, extra, given) {
   var ch = given || Core.change(c.h, from);
   return '<div class="row">' + star(c, "star") + '<a class="main" href="' + cardHref(c) + '">' + thumb(c) + '<span class="grow"><span class="nm">' + esc(c.n) + '</span><span class="meta">' + (given && given.note ? given.note : (extra ? extra + " · " : "") + esc(c.s) + " · " + esc(c.r)) + '</span></span><span class="r"><span class="price">' + money(c.p) + "</span>" + pct(ch.pct) + (ch.partial && ch.pct != null ? '<span class="meta">since ' + day(DATES[ch.at], st.range === "Max") + "</span>" : "") + "</span></a>" + buy(c.u, "buy", "Buy", c.n) + "</div>";
@@ -167,8 +175,8 @@ var RULES = '<details><summary>How the funds work</summary><p><b>What the number
 
 /* ---------- pages ---------- */
 /* ---------- pieces for the new pages ---------- */
-function big(c) { return /_200w\.jpg$/.test(c.img) ? c.img.replace("_200w.jpg", "_in_1000x1000.jpg") : c.img; }
-function art(c, large) { return '<span class="art' + (c.sealed ? " box" : "") + '">' + (/^https:\/\//.test(c.img) ? '<img alt="" loading="lazy" src="' + esc(large ? big(c) : c.img) + '"' + (large ? ' data-small="' + esc(c.img) + '"' : "") + ' onerror="if(this.dataset.small){this.src=this.dataset.small;this.removeAttribute(\'data-small\')}else this.remove()">' : "") + "</span>"; }
+function big(c) { return c.large || (/_200w\.jpg$/.test(c.img) ? c.img.replace("_200w.jpg", "_in_1000x1000.jpg") : c.img); }
+function art(c, large) { return '<span class="art' + (c.sealed ? " box" : "") + '" data-name="' + esc(c.base) + '">' + pic(c, large ? big(c) : c.img) + "</span>"; }
 function pips(c) { return c.d.map(function (d) { return '<i class="pip ' + d.toLowerCase() + '" title="' + d + '"></i>'; }).join(""); }
 function short2(c) { return [c.r === "Sealed" ? "" : c.v && c.v !== "Standard" ? c.v : c.r, c.s].filter(Boolean).join(" · "); }
 function tile(c, ch, note) {
@@ -269,7 +277,7 @@ function cardPage(c) {
   var inF = c.sealed ? [] : FUNDS.filter(function (f) { return f.id !== "market" && heldNow(f).indexOf(c) >= 0; }), t = TEXT && TEXT[c.id.split(":")[0]];
   var facts = [c.t.replace(/;/g, " "), c.d.join(" + "), c.e != null && c.t !== "Legend" && c.t !== "Rune" && c.t !== "Battlefield" ? "Energy " + c.e : "", c.w ? "Power " + c.w : "", c.m ? "Might " + c.m : ""].filter(Boolean);
   var pos = all.high > all.low ? (c.p - all.low) / (all.high - all.low) * 100 : 50;
-  return '<a class="back" href="' + ROOT + (c.sealed ? '#/sealed">‹ Sealed' : '#/cards">‹ Cards') + '</a><div class="cardtop"><div class="cardart">' + art(c, true) + '</div><div class="cardinfo"><p class="meta">' + pips(c) + esc(c.s) + (c.no ? " · " + esc(c.no) : "") + " · " + esc(c.r) + (c.soon ? ' <span class="tag">Not released yet</span>' : "") + '</p><h1 class="title xl">' + esc(c.n) + '</h1><div class="big">' + money(c.p) + " " + pct(ch.pct) + "<small>" + (ch.partial ? "since " + day(DATES[ch.at], true) : rangeText()) + "</small></div>" +
+  return '<a class="back" href="' + ROOT + (c.sealed ? '#/sealed">‹ Sealed' : '#/cards">‹ Cards') + '</a><div class="cardtop"><div class="cardart">' + art(c, true) + (c.standin ? '<p class="meta">Shows the card’s regular printing. We don’t have a picture of this exact version.</p>' : "") + '</div><div class="cardinfo"><p class="meta">' + pips(c) + esc(c.s) + (c.no ? " · " + esc(c.no) : "") + " · " + esc(c.r) + (c.soon ? ' <span class="tag">Not released yet</span>' : "") + '</p><h1 class="title xl">' + esc(c.n) + '</h1><div class="big">' + money(c.p) + " " + pct(ch.pct) + "<small>" + (ch.partial ? "since " + day(DATES[ch.at], true) : rangeText()) + "</small></div>" +
     '<div class="acts wrapacts">' + buy(c.u, "cta", "Buy on TCGplayer") + star(c, "starbig") + (c.sealed ? "" : '<a class="starbig" href="' + ROOT + "#/add/" + encodeURIComponent(c.id) + '">Add to an index</a>') + "</div>" +
     (facts.length ? '<div class="facts">' + facts.map(function (x) { return "<span>" + esc(x) + "</span>"; }).join("") + (c.g.length ? c.g.filter(function (g) { return g !== "None"; }).map(function (g) { return '<a href="' + ROOT + "#/cards?q=" + encodeURIComponent(g) + '">' + esc(g) + "</a>"; }).join("") : "") + "</div>" : "") + (t ? '<div class="rules" id="rules">' + words(t) + "</div>" : '<div id="rules"></div>') +
     '<div class="lowhigh"><span class="meta">All-time low<b>' + money(all.low) + '</b></span><span class="track"><i style="left:' + pos.toFixed(1) + '%"></i></span><span class="meta">High<b>' + money(all.high) + "</b></span></div>" +

@@ -1,6 +1,6 @@
 /* Card facts and fund definitions, shared by the website (app.js) and the page builder (build.js). */
 var Funds = (function () {
-  var C = typeof Core !== "undefined" ? Core : require("./core.js");
+  var C = typeof Core !== "undefined" ? Core : require("./core.js"), P = typeof Pictures !== "undefined" ? Pictures : require("./images.js");
 
   var DOMAINS = ["Fury", "Calm", "Mind", "Body", "Chaos", "Order"];
   function slugify(s) { return s.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
@@ -10,6 +10,8 @@ var Funds = (function () {
     return /Signature\)/.test(n) ? "Signature" : /\(Metal\)/.test(n) ? "Metal" : /Overnumbered\)/.test(n) ? "Overnumbered" : /\(Alternate Art\)/.test(n) ? "Alternate art" : "";
   }
 
+  function picture(c) { var pid = c.id.split(":")[0], u = P.url(pid, 400); if (u) { c.img = u; c.large = P.url(pid, 744); c.standin = true; } }
+
   // latest.json + series.json -> { dates, cards, sets }
   function prepare(latest, series) {
     var dates = series.dates, rel = {};
@@ -18,7 +20,7 @@ var Funds = (function () {
     cards.forEach(function (c) { if (/:Normal$/.test(c.id)) plain[c.id.split(":")[0]] = 1; });
     cards.forEach(function (c) {
       c.h = C.unpack(series.s[c.id], dates.length); c.rel = rel[c.s]; c.f = C.settled(c.h, dates, c.rel);
-      c.slug = slug(c); c.foil = /:Foil$/.test(c.id);
+      picture(c); c.slug = slug(c); c.foil = /:Foil$/.test(c.id);
       if (!plain[c.id.split(":")[0]]) c.n = c.n.replace(/ \(Foil\)$/, ""); // only say "Foil" when there is a plain one too
       c.v = version(c.n); c.ch = champion(c.n); c.d = c.d || []; c.g = c.g || []; c.t = c.t || "";
       c.base = c.n.replace(/\s*\([^)]*\)/g, "").trim(); c.token = /Token/.test(c.t) || /\/\//.test(c.n); c.soon = c.rel > dates[dates.length - 1];

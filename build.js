@@ -22,7 +22,7 @@ const AD = AFFILIATE_PREFIX || IMPACT_TAG, DISCLOSURE = AD ? '<div class="banner
 
 /* ---------- page shell ---------- */
 const shell = fs.readFileSync("index.html", "utf8");
-const ASSETS = ["style.css", "config.js", "core.js", "funds.js", "indexes.js", "watchlist.js", "app.js", "daily.js"];
+const ASSETS = ["style.css", "config.js", "core.js", "images.js", "funds.js", "indexes.js", "watchlist.js", "app.js", "daily.js"];
 const V = crypto.createHash("sha1").update(ASSETS.map(f => fs.readFileSync(f)).join()).digest("hex").slice(0, 8);
 const urls = [];
 function write(p, text) { const f = path.join(OUT, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); }

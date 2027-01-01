@@ -11,6 +11,7 @@ Prices and collection tracking for every Riftbound card and sealed product.
 | `index.html`, `style.css`, `app.js` | The website. |
 | `build.js` | Builds the published site: a page for every card and set, the weekly recap with its image, the privacy notice and the sitemap. |
 | `funds.js` | Fund definitions. |
+| `images.js` | Riot's own card pictures for products TCGplayer has no picture of. |
 | `indexes.js` | Visitors' own indexes: saving them on the device, writing them into links, and reading pasted lists. |
 | `daily.js` | Price Check, the daily game. |
 | `sw.js`, `icon.svg`, `fonts/` | Installing the site as an app, its icon, and its fonts (Geist and Bricolage Grotesque, SIL Open Font License). |
