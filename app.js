@@ -26,7 +26,7 @@ function buyUrl(u) {
 }
 function buy(u, cls, text, name) {
   var raw = buyUrl(u), href = AFFILIATE_PREFIX ? AFFILIATE_PREFIX + encodeURIComponent(raw) : raw;
-  return '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener' + (AFFILIATE_PREFIX ? " sponsored" : "") + '"' + (name ? ' aria-label="' + esc(text + " " + name + " on TCGplayer") + '"' : "") + ">" + esc(text) + "</a>";
+  return '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener' + (AFFILIATE_PREFIX || IMPACT_TAG ? " sponsored" : "") + '"' + (name ? ' aria-label="' + esc(text + " " + name + " on TCGplayer") + '"' : "") + ">" + esc(text) + "</a>";
 }
 
 /* ---------- funds ---------- */
@@ -326,7 +326,7 @@ var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = s
 /* ---------- start ---------- */
 // the address bar changes as people move around, so pin the page's relative links first
 document.querySelectorAll("nav a, footer a, .brand").forEach(function (x) { x.href = x.href; });
-if (AFFILIATE_PREFIX) $("#ad").innerHTML = '<div class="banner">This site earns a commission when you buy through its TCGplayer links.</div>';
+if (AFFILIATE_PREFIX || IMPACT_TAG) $("#ad").innerHTML = '<div class="banner">Affiliate links: this site may earn a commission when you buy through its TCGplayer links.</div>';
 function get(u) { return fetch(u, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(u); return r.json(); }); }
 Promise.all([get(ROOT + "data/latest.json"), get(ROOT + "data/series.json")]).then(function (r) {
   var d = Funds.prepare(r[0], r[1]);

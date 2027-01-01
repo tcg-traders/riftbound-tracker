@@ -1,7 +1,7 @@
 /* Builds the published site in _site/: the app, one page per card and set, the weekly recaps, and a sitemap.
    Run by the daily job after update.py. Needs the "sharp" package for recap images. */
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
-const Core = require("./core.js"), Funds = require("./funds.js"), { AFFILIATE_PREFIX } = require("./config.js");
+const Core = require("./core.js"), Funds = require("./funds.js"), { AFFILIATE_PREFIX, IMPACT_TAG } = require("./config.js");
 const OUT = "_site", NAME = "Riftbound Price Tracker", RECAPS_FROM = "2026-12-04"; // recaps cover each week ending Friday
 const [owner, repo] = (process.env.GITHUB_REPOSITORY || "tcg-traders/riftbound-tracker").split("/");
 const SITE = process.env.SITE_URL || `https://${owner.toLowerCase()}.github.io/${repo}/`; // set SITE_URL when you move to your own domain
@@ -18,7 +18,7 @@ const chg = x => x == null ? '<span class="chg fl">–</span>' : `<span class="c
 const inWords = x => +x.toFixed(1) === 0 ? "unchanged" : (x > 0 ? "up " : "down ") + num(x) + "%";
 const https = u => /^https:\/\//.test(u || "") ? u : "";
 const buyUrl = u => AFFILIATE_PREFIX ? AFFILIATE_PREFIX + encodeURIComponent(u) : u;
-const DISCLOSURE = AFFILIATE_PREFIX ? '<div class="banner">This site earns a commission when you buy through its TCGplayer links.</div>' : "";
+const AD = AFFILIATE_PREFIX || IMPACT_TAG, DISCLOSURE = AD ? '<div class="banner">Affiliate links: this site may earn a commission when you buy through its TCGplayer links.</div>' : "";
 
 /* ---------- page shell ---------- */
 const shell = fs.readFileSync("index.html", "utf8");
@@ -59,7 +59,7 @@ for (const c of cards) {
   slugs.add(c.slug);
   const moves = WINDOWS.map(([n, d]) => [n, Core.change(c.h, Core.startIndex(dates, d)), dates.length > d]).filter(m => m[1].pct != null && !m[1].partial && m[2]);
   const all = Core.stats(c.h, 0), first = dates[Core.change(c.h, 0).at], month = moves.find(m => m[0] === "1 month"), up = "../../";
-  const main = `<div class="head">${https(c.img) ? `<img alt="${esc(c.n)}" src="${esc(c.img)}" width="120">` : ""}<div><h1 class="title">${esc(c.n)}</h1><p class="meta"><a href="${up}set/${Funds.slugify(c.s)}/">${esc(c.s)}</a> · ${esc(c.r)}</p><div class="big">${money(c.p)}</div><a class="cta" href="${esc(buyUrl(c.u))}" target="_blank" rel="noopener nofollow${AFFILIATE_PREFIX ? " sponsored" : ""}">Buy on TCGplayer</a></div></div>
+  const main = `<div class="head">${https(c.img) ? `<img alt="${esc(c.n)}" src="${esc(c.img)}" width="120">` : ""}<div><h1 class="title">${esc(c.n)}</h1><p class="meta"><a href="${up}set/${Funds.slugify(c.s)}/">${esc(c.s)}</a> · ${esc(c.r)}</p><div class="big">${money(c.p)}</div><a class="cta" href="${esc(buyUrl(c.u))}" target="_blank" rel="noopener nofollow${AD ? " sponsored" : ""}">Buy on TCGplayer</a></div></div>
 <p>${esc(c.n)} from ${esc(c.s)} has a TCGplayer market price of ${money(c.p)} as of ${day(today)}${month ? `, ${inWords(month[1].pct)} over the past month` : ""}. Since ${day(first)} it has ranged from ${money(all.low)} to ${money(all.high)}.</p>
 <section class="card hero"><svg viewBox="0 0 320 110" width="100%" role="img" aria-label="Price history since ${day(first)}"><path class="line" d="${curve(c.h, 320, 110)}"/></svg></section>
 ${moves.length ? `<table><thead><tr><th>Period</th><th>Price then</th><th>Change</th></tr></thead><tbody>${moves.map(m => `<tr><td>${m[0]}</td><td>${money(c.h[m[1].at])}</td><td>${chg(m[1].pct)}</td></tr>`).join("")}</tbody></table>` : ""}
@@ -147,7 +147,8 @@ page("privacy/", {
 <h2>With an account</h2><p>If you sign in, we store your email address, sign-in details and watchlist (the cards, the day you added each one, and its price that day). We use them only to sign you in and show your list on your devices. We don’t sell them or use them for ads, and we don’t send marketing email.</p>
 <p>Accounts run on Google Firebase, which stores this data and keeps sign-in records such as IP addresses. We never see your password. Signing in with Google also shares your name and profile picture with Firebase. See <a href="https://firebase.google.com/support/privacy">Firebase’s privacy information</a>.</p>
 <h2>Deleting your data</h2><p>Open <a href="../#/watchlist">Watchlist</a> while signed in and choose <b>Delete my account</b>. Your account and saved list are deleted right away. Firebase may keep backups and logs for a limited time.</p>
-<h2>Other services</h2><p>The site is hosted by GitHub Pages, and card pictures load from TCGplayer, so both receive your IP address. Links to TCGplayer may be affiliate links, which let TCGplayer see that you came from this site.</p>
+<h2>Other services</h2><p>The site is hosted by GitHub Pages, and card pictures load from TCGplayer, so both receive your IP address. </p>
+<p>Links to TCGplayer may be affiliate links, run by a company called Impact. Every page loads a script from Impact that records visits and clicks on those links, and it may use cookies or similar technology. This lets TCGplayer credit this site for purchases. Ad and tracker blockers can block the script, and the site still works without it.</p>
 <h2>Children</h2><p>Accounts are for people 13 and older.</p>
 <h2>Questions</h2><p>Open an issue on <a href="https://github.com/${esc(owner)}/${esc(repo)}/issues">GitHub</a>. Issues are public, so don’t include private details.</p><p class="meta">Last updated December 31, 2026.</p>`
 });
