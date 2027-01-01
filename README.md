@@ -14,6 +14,7 @@ Prices, decks and collection tracking for every Riftbound card and sealed produc
 | `indexes.js` | Visitors' own indexes: saving them on the device, writing them into links, and reading pasted lists. |
 | `decks.js` | Deck builder: rules checks, price, buying the list on TCGplayer, and links to share. |
 | `daily.js` | Price Check, the daily game. |
+| `tools.js` | Set checklists and the trade checker. |
 | `sw.js`, `icon.svg`, `fonts/` | Installing the site as an app, its icon, and its fonts (Geist and Bricolage Grotesque, SIL Open Font License). |
 | `watchlist.js` | Watchlists and sign-in. |
 | `supabase.sql` | Sets up the Supabase database so each watchlist is private to its owner. Run once in its SQL editor. |

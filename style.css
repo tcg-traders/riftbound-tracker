@@ -174,3 +174,11 @@ footer{color:var(--mu);font-size:12.5px;margin:48px 0 20px;padding-top:16px;bord
 .head{display:flex;gap:16px;margin-bottom:4px}.head img{width:130px;border-radius:8px;align-self:flex-start}.prose{max-width:68ch}
 @media (max-width:480px){.dailyf>span:not(.fan){max-width:18ch}.fan{right:8px;width:112px}.fan .art{width:72px}}
 @media (max-width:620px){#gsr{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top));width:auto}}.dview .hero{margin-top:0}
+.tile{container-type:inline-size}.tile>.star{left:auto;right:3px;top:calc(139.7cqw - 43px)}.art.box{aspect-ratio:1}.tile:has(.box)>.star{top:calc(100cqw - 43px)}
+.tools4{margin-top:30px}.two.tight{margin-top:12px;gap:10px}.two.tight .seg{margin:0}
+.sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:14px 0}.prog{display:block;height:8px;border-radius:8px;background:var(--soft);overflow:hidden;margin:10px 0 6px}.way>.prog{margin:10px 0 6px}.prog i{display:block;height:100%;background:var(--ac);border-radius:8px}
+.ticks .add{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}.ticks .art{filter:grayscale(1);opacity:.42;transition:filter .2s,opacity .2s}.ticks .got .art,.ticks .part .art{filter:none;opacity:1}.ticks .nm a{color:inherit;text-decoration:none}.ticks .part .n{background:var(--gold);color:var(--bg)}
+.minus{width:30px;height:30px;margin:-4px 0;border-radius:50%;border:1px solid var(--ln);background:var(--panel);color:var(--tx);font:inherit;font-size:16px;line-height:1;cursor:pointer}
+.tot{font:650 21px var(--disp);font-variant-numeric:tabular-nums}.trade .shead{margin:0 0 10px}.verdictbox{text-align:center}.verdictbox .big{margin:0}.row.slim{padding:9px 0}
+.found{border:1px solid var(--ln);border-radius:12px;margin-top:6px;overflow:hidden}.found button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px;border:0;border-bottom:1px solid var(--ln);background:var(--lift);color:inherit;font:inherit;cursor:pointer}.found button:last-child{border:0}.found button:hover{background:var(--soft)}.found b{display:block;font-weight:600}.found .meta{display:block}.found .thumb{width:32px;height:45px}
+@media (min-width:900px){.promo>.acts{align-self:start}}

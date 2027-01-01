@@ -1,7 +1,7 @@
 /* Visitors' own indexes: how they are written into a link, saved on the device, and read from a pasted list.
    An index is a short query string. "c" holds picked cards; anything else is a rule (set, rarity, champion...). */
 var Indexes = (function () {
-  var MAX = 30, CARDS_MAX = 500, QTY_MAX = 999;
+  var MAX = 30, CARDS_MAX = 2500, QTY_MAX = 999;
 
   /* {"664885:Foil": 2, "689170:Normal": 1} <-> "e91x_2.iob-"
      Product numbers in order, each as the step from the one before it in base 36. "-" = Normal, "_2" = two copies. */

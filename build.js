@@ -22,7 +22,7 @@ const AD = AFFILIATE_PREFIX || IMPACT_TAG, DISCLOSURE = AD ? '<div class="banner
 
 /* ---------- page shell ---------- */
 const shell = fs.readFileSync("index.html", "utf8");
-const ASSETS = ["style.css", "config.js", "core.js", "funds.js", "indexes.js", "watchlist.js", "app.js", "decks.js", "daily.js"];
+const ASSETS = ["style.css", "config.js", "core.js", "funds.js", "indexes.js", "watchlist.js", "app.js", "decks.js", "daily.js", "tools.js"];
 const V = crypto.createHash("sha1").update(ASSETS.map(f => fs.readFileSync(f)).join()).digest("hex").slice(0, 8);
 const urls = [];
 function write(p, text) { const f = path.join(OUT, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); }
@@ -32,7 +32,7 @@ function page(p, o) { // p: "" or "card/x/"; o: title, desc, main, after, image,
 <link rel="canonical" href="${esc(url)}">
 <meta property="og:title" content="${esc(o.title || NAME)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:type" content="website">${o.image ? `<meta property="og:image" content="${esc(o.image)}"><meta name="twitter:card" content="${o.wide ? "summary_large_image" : "summary"}">` : ""}
 `;
-  const foot = [...sets.map(s => `<a href="${up}set/${Funds.slugify(s)}/">${esc(s)}</a>`), `<a href="${up}deck-builder/">Deck builder</a>`, `<a href="${up}sealed/">Sealed prices</a>`, `<a href="${up}your-own-index/">Build your own index</a>`, `<a href="${up}recap/">Weekly recap</a>`, `<a href="${up}privacy/">Privacy</a>`].join(" · ");
+  const foot = [...sets.map(s => `<a href="${up}set/${Funds.slugify(s)}/">${esc(s)}</a>`), `<a href="${up}deck-builder/">Deck builder</a>`, `<a href="${up}set-checklists/">Set checklists</a>`, `<a href="${up}trade-checker/">Trade checker</a>`, `<a href="${up}sealed/">Sealed prices</a>`, `<a href="${up}your-own-index/">Build your own index</a>`, `<a href="${up}recap/">Weekly recap</a>`, `<a href="${up}privacy/">Privacy</a>`].join(" · ");
   let h = shell.replace("<!--head-->", () => head).replace(/<title>.*?<\/title>/, () => `<title>${esc(title)}</title>`)
     .replace(/<main id="app">.*?<\/main>/s, () => `<main id="app">${o.main}</main>${o.after || ""}`).replace("<!--links-->", () => foot).replace('<div id="ad"></div>', () => `<div id="ad">${DISCLOSURE}</div>`)
     .replace('class="brand" href="./"', `class="brand" href="${up}"`).replace(/href="#\//g, `href="${up}#/`);
@@ -155,7 +155,7 @@ ${list("Biggest gainers", r.up)}${list("Biggest drops", r.down)}${r.sets.length 
 page("privacy/", {
   title: "Privacy", desc: "What this site stores and how to delete it.", app: false, main: `<h1 class="title">Privacy</h1>
 <p>You can use every chart without an account.</p>
-<h2>Without an account</h2><p>Your watchlist, target prices, decks, daily game results and the indexes you build stay in your own browser, along with the date of your last visit. They aren’t sent to us. Clearing your browser data removes them.</p>
+<h2>Without an account</h2><p>Your watchlist, target prices, decks, set checklists, current trade, daily game results and the indexes you build stay in your own browser, along with the date of your last visit. They aren’t sent to us. Clearing your browser data removes them.</p>
 <h2>Shared decks and public indexes</h2><p>A deck link holds its name and cards. If you make an index public, its name and cards are written into the link itself. Anyone you give the link to can see them. How many copies you own is included only if you choose that, and what you paid never is. We don’t keep a copy, so we can’t take back a link you’ve sent.</p>
 ${SUPABASE ? `<h2>With an account</h2><p>You can sign in with Google or Discord. They send us your email address, name, profile picture and account ID. We store those and your watchlist (the cards, the day you added each one, and its price that day). We use them only to sign you in and show your list on your devices. We don’t sell them or use them for ads, and we don’t send marketing email.</p>
 <p>We never see your Google or Discord password, and we can’t read your messages, servers or files. Accounts run on Supabase, which stores this data and keeps sign-in records such as IP addresses. See <a href="https://supabase.com/privacy">Supabase’s privacy policy</a>.</p>
@@ -166,6 +166,10 @@ ${SUPABASE ? "<h2>Children</h2><p>Accounts are for people 13 and older.</p>" : "
 <h2>Questions</h2><p>Open an issue on <a href="https://github.com/${esc(owner)}/${esc(repo)}/issues">GitHub</a>. Issues are public, so don’t include private details.</p><p class="meta">Last updated December 31, 2026.</p>`
 });
 /* ---------- pages search engines can find for the tools ---------- */
+page("trade-checker/", { title: "Riftbound trade checker", app: false, desc: "Free Riftbound trade calculator. Add the cards on each side and see whether a trade is even at today’s TCGplayer market prices.",
+  main: `<div class="prose"><h1 class="title">Is this Riftbound trade fair?</h1><p>Add the cards you’re giving and the cards you’re getting. The checker totals both sides at today’s market prices and tells you how much would make it even. It works on your phone at the table, and you don’t need an account.</p><a class="cta" href="../#/trade">Check a trade</a></div>` });
+page("set-checklists/", { title: "Riftbound set checklists", app: false, desc: "Tick off the Riftbound cards you own, see how close you are to finishing each set, and what the missing cards cost today.",
+  main: `<div class="prose"><h1 class="title">Riftbound set checklists</h1><p>Tick off every card you own, set by set. See what you’re missing, what it costs to finish, and your collection’s value over time. Track one of each card or full playsets.</p><a class="cta" href="../#/checklists">Start a checklist</a></div><h2>Sets</h2><ul class="links">${sets.map(s => `<li><a href="../#/checklist/${encodeURIComponent(s)}">${esc(s)}</a> <span class="meta">${cards.filter(c => c.s === s).length} versions tracked</span></li>`).join("")}</ul>` });
 page("deck-builder/", { title: "Riftbound deck builder with prices", app: false, desc: "Free Riftbound deck builder. Pick a legend, add cards, check the deck rules, see today’s price, and buy the whole list or only what you’re missing.",
   main: `<div class="prose"><h1 class="title">Riftbound deck builder with live prices</h1><p>Pick a legend and the builder shows only the cards that fit its domains. It counts your 40-card main deck, 12 runes and 3 battlefields, and shows what the list costs today using the cheapest version of each card.</p><a class="cta" href="../#/decks">Build a deck</a>
 <h2>Already have a list?</h2><p>Paste it to see the price. Then buy every card in one go on TCGplayer.</p><h2>Own some of it?</h2><p>Save your collection as an index and the builder works out which cards you still need and what they cost.</p><h2>Share it</h2><p>Copy a link to your deck for your team, or copy it as plain text. It’s free and you don’t need an account.</p></div>

@@ -53,7 +53,7 @@ function customFund(qs) {
   return f;
 }
 function weightOf(f) { return f.list ? st.own : st.weight; }
-function copies(f, c) { return f.qty ? f.qty[f.cards.indexOf(c)] : 1; }
+function copies(f, c) { if (!f.qty) return 1; if (!f.at) { f.at = {}; f.cards.forEach(function (x, i) { f.at[x.id] = f.qty[i]; }); } return f.at[c.id]; }
 function worth(f) { return heldNow(f).reduce(function (a, c) { return a + c.p * copies(f, c); }, 0); }
 function levels(f) {
   var w = weightOf(f), k = f.id + "|" + w;
@@ -182,7 +182,7 @@ function head(t, more) { return '<div class="shead"><h2>' + t + "</h2>" + (more 
 function steady(h, i) { var a = h.slice(Math.max(0, i - 3), i + 4).filter(function (v) { return v != null; }).sort(function (x, y) { return x - y; }), m = a[a.length >> 1]; return h[i] <= m * 1.35 && h[i] >= m / 1.35; }
 function movers(dir, n) {
   // over Max, measure each card from its first settled price, since few existed on day one
-  var max = st.range === "Max", a = CARDS.map(function (c) { return { c: c, x: Core.change(max ? c.f : c.h, from) }; }).filter(function (o) { return o.x.pct != null && !o.c.soon && (max || !o.x.partial) && o.c.h[o.x.at] >= 5 && steady(o.c.h, o.x.at) && steady(o.c.h, o.c.h.length - 1) && (dir > 0 ? o.x.pct > 0 : o.x.pct < 0); });
+  var max = st.range === "Max", a = CARDS.map(function (c) { return { c: c, x: Core.change(max ? c.f : c.h, from) }; }).filter(function (o) { return o.x.pct != null && !o.c.soon && (max || !o.x.partial) && o.c.h[o.x.at] >= 5 && steady(o.c.h, o.x.at) && steady(o.c.h, o.c.h.length - 1) && o.x.pct > -95 && (dir > 0 ? o.x.pct > 0 : o.x.pct < 0); });
   a.sort(function (p, q) { return dir * (q.x.pct - p.x.pct); });
   return a.slice(0, n || 12).map(function (o) { return tile(o.c, o.x); });
 }
@@ -232,7 +232,7 @@ function overview() {
   return '<h1 class="vh">Riftbound prices, decks and collection tracking</h1>' + sinceVisit() + '<div class="dash"><section class="card hero"><div class="shead"><a class="lab" href="' + link(["fund", "market"]) + '">Riftbound market ›</a>' + '</div><div class="big pc">' + pct(ch.pct) + '<small>' + (ch.partial ? "since " + day(DATES[ch.at], true) : rangeText()) + "</small></div>" + hundred(ch) + chart("c0", [{ name: f.name, s: s }], "pct") + seg() + breadth() + "</section>" +
     '<div class="side">' + (RB.dailyCard ? RB.dailyCard() : "") + '<a class="feature deckf" href="' + ROOT + '#/decks"><b>Build a deck, see the price</b><span>Pick a legend, add cards, and buy the whole list in one go.</span><em>Build a deck</em></a>' + (countdown() ? '<section class="card soonbox"><h2>Next sets</h2>' + countdown() + "</section>" : "") + "</div></div>" +
     head("Rising", more2("#/cards?sort=up&min=5", "All gainers")) + rail(movers(1)) + head("Falling", more2("#/cards?sort=dn&min=5", "All drops")) + rail(movers(-1)) +
-    promo() + head("Market map", more2("#/market", "Full market")) + heat(grp("By set").concat(grp("By domain"), grp("By rarity"))) +
+    '<div class="ways tools4">' + [["#/checklists", "Set checklists", "Tick off what you own and see the cost to finish a set"], ["#/trade", "Trade checker", "Is that trade even? Find out at the table"], ["#/sealed", "Sealed prices", "Booster boxes, decks and bundles"], ["#/cards?sort=cheap&one=1&type=Champion+Unit", "Cheap champions", "Every champion, from a few cents"]].map(function (x) { return '<a class="way" href="' + ROOT + esc(x[0]) + '"><b>' + x[1] + "</b><span>" + x[2] + "</span></a>"; }).join("") + "</div>" + promo() + head("Market map", more2("#/market", "Full market")) + heat(grp("By set").concat(grp("By domain"), grp("By rarity"))) +
     (function (a) { return a.length ? head("At their lowest price ever") + '<p class="meta">Worth $2 or more, within 3% of their low, and at least 40% below their peak.</p>' + rail(a) : ""; })(lows()) +
     (box.length ? head("Booster boxes", more2("#/sealed", "All sealed")) + rail(box.map(function (c) { return tile(c, null, esc(c.s)); })) : "") +
     '<div class="two">' + nudge("This week’s recap", "The week’s biggest moves, with a picture to share.", "recap/") + nudge("Your watchlist", "Star cards and set a target price.", "#/watchlist") + "</div>" + '<p class="meta">Rising and falling cards were worth $5 or more at the start of the range.</p>';
@@ -367,7 +367,7 @@ function myPage() {
   var way = function (to, a, b) { return '<a class="way" href="' + ROOT + to + '"><b>' + a + "</b><span>" + b + "</span></a>"; };
   return '<h1 class="title">' + (mine.length ? "Your indexes" : "Build your own index") + "</h1>" + (mine.length ? seg() + myRows() + '<p class="meta">Saved on this device only. Clearing your browser data deletes them.</p><h2>Build another</h2>' : '<p>Pick any cards and follow them as one chart. Keep it private, or make it public and share it.</p>') +
     '<div class="ways">' + way("#/new?title=My+collection", "Track my collection", "Add what you own, with quantities. See its value and your profit.") + way("#/new?title=My+deck&paste=1", "Track a deck", "Paste your decklist to follow what it costs.") + way("#/new?rules=1", "Set rules", "Choose champions, sets or prices. New cards join by themselves.") + (Watch.count() ? way("#/new?from=watchlist", "Use my watchlist", "Turn your starred cards into one chart.") : "") + "</div>" +
-    '<h2>Follow a champion</h2><select id="champ" aria-label="Champion"><option value="">Choose a champion</option>' + champs.sort().map(function (n) { return "<option>" + esc(n) + "</option>"; }).join("") + "</select>" +
+    '<h2>More for your cards</h2><div class="ways">' + way("#/checklists", "Set checklists", "Tick off the cards you own, set by set.") + way("#/trade", "Trade checker", "See whether a trade is even.") + way("#/watchlist", "Watchlist", "Cards you’ve starred, with target prices.") + '</div><h2>Follow a champion</h2><select id="champ" aria-label="Champion"><option value="">Choose a champion</option>' + champs.sort().map(function (n) { return "<option>" + esc(n) + "</option>"; }).join("") + "</select>" +
     "<h2>Ideas to try</h2>" + (mine.length ? "" : seg()) + ideaRows(IDEAS) + '<p class="meta">Changes are for the ' + rangeText().replace(/^since/, "period since") + ". Open one to save your own copy or change it.</p>";
 }
 function goneIndex() { return '<div class="empty">This index isn’t saved on this device.<br>Private indexes only open in the browser where they were made.<br><a href="' + ROOT + '#/my">Build your own index</a></div>'; }
@@ -380,7 +380,7 @@ function benchFund(f) {
 function shareUrl(rec) { return location.origin + ROOT + "#/custom?" + Indexes.shared(rec); }
 function indexPage(f, rec) {
   var s = levels(f), ch = Core.change(s, from), held = heldNow(f).slice(), value = worth(f), eq = weightOf(f) === "equal", b = benchFund(f), many = f.list && f.qty.some(function (q) { return q > 1; });
-  var h = '<a class="back" href="' + ROOT + '#/my">‹ My indexes</a><h1 class="title">' + esc(f.name) + '</h1><p class="meta">' + (rec ? '<span class="tag">' + (rec.pub ? "Public" : "Private") + "</span> " : "") + esc(f.d) + "</p>";
+  var h = '<a class="back" href="' + ROOT + '#/my">‹ My cards</a><h1 class="title">' + esc(f.name) + '</h1><p class="meta">' + (rec ? '<span class="tag">' + (rec.pub ? "Public" : "Private") + "</span> " : "") + esc(f.d) + "</p>";
   var mineAlready = !rec && Indexes.all().filter(function (r) { return r.q === f.custom; })[0];
   h += '<div class="acts wrapacts">' + (rec ? '<a class="starbig" href="' + ROOT + "#/new?edit=" + rec.id + '">Edit</a>' : mineAlready ? '<a class="starbig" href="' + ROOT + "#/my/" + mineAlready.id + '">Open your saved copy</a>' : '<button class="cta" data-act="keep">Save to my indexes</button><a class="starbig" href="' + ROOT + "#/new?" + esc(f.custom) + '">Change it</a>') + "</div>";
   if (!held.length) return h + '<div class="card empty">No tracked cards match this index.</div>' + (rec ? delBtn(rec) : "");
@@ -432,7 +432,7 @@ function builder() {
   var p = new URLSearchParams(dr.qs), rules = dr.mode === "rules", champs = [];
   CARDS.forEach(function (c) { var n = c.ch.replace("Rek'sai", "Rek'Sai"); if (n && champs.indexOf(n) < 0) champs.push(n); }); champs.sort();
   function num(name, label, ph) { return "<label>" + label + '<input name="' + name + '" type="number" min="0" step="any" inputmode="decimal" placeholder="' + ph + '" value="' + esc(p.get(name)) + '"></label>'; }
-  return '<a class="back" href="' + ROOT + '#/my">‹ My indexes</a><h1 class="title">' + (dr.id ? "Edit your index" : "Build your own index") + '</h1><form id="build" autocomplete="off"><label>Name<input id="dtitle" name="title" maxlength="60" placeholder="My collection" value="' + esc(dr.title) + '"></label>' +
+  return '<a class="back" href="' + ROOT + '#/my">‹ My cards</a><h1 class="title">' + (dr.id ? "Edit your index" : "Build your own index") + '</h1><form id="build" autocomplete="off"><label>Name<input id="dtitle" name="title" maxlength="60" placeholder="My collection" value="' + esc(dr.title) + '"></label>' +
     '<div class="seg" role="group" aria-label="How to choose cards"><button type="button" data-act="mode" data-v="cards" aria-pressed="' + !rules + '">Pick cards</button><button type="button" data-act="mode" data-v="rules" aria-pressed="' + rules + '">Set rules</button></div>' +
     (rules ? '<p class="meta">New cards that match join by themselves. Leave a section blank to include everything.</p><fieldset>' + chipset(p, "set", "Sets", SETS) + "</fieldset><fieldset>" + chipset(p, "rarity", "Rarities", rarities()) + "</fieldset><fieldset>" + chipset(p, "version", "Versions", VERSIONS) + "</fieldset><details" + (p.get("champion") ? " open" : "") + "><summary>Champions</summary><fieldset>" + chipset(p, "champion", "Pick one or more", champs) + "</fieldset></details>" +
       '<label>Card name contains<input name="name" placeholder="e.g. Poro" value="' + esc(p.get("name")) + '"></label><div class="tools">' + num("min", "Price from ($)", "1") + num("max", "Price below ($)", "No limit") + "</div>" + num("top", "Only the most valuable (number of cards)", "All") :
