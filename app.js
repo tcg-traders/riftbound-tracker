@@ -2,7 +2,7 @@
 "use strict";
 var CARDS = [], BY = {}, SETS = [], DATES = [], FUNDS = [], FBY = {}, UPDATED = "", SEALED = [], SOON = [], BASES = {}, TEXT = null, RB = window.RB = { pages: {}, acts: {} };
 var RANGES = [["1W", 7], ["1M", 30], ["3M", 91], ["6M", 182], ["1Y", 365], ["Max", Infinity]];
-var st = { range: "1M", weight: "equal", q: "", set: "", rar: "", sort: "price", dom: [], type: "", cost: "", min: "", one: false, shown: 40, vs: false, own: "value", bench: "market" };
+var st = { range: "1M", weight: "equal", q: "", set: "", rar: "", sort: "price", min: "", one: false, shown: 40, vs: false, own: "value", bench: "market" };
 var cache = {}, charts = [], from = 0, SLUG = {};
 var ROOT = new URL(".", document.querySelector('script[src*="app.js"]').src).pathname, TITLE = "Riftbound Price Tracker";
 
@@ -229,10 +229,10 @@ function countdown() {
 /* ---------- home ---------- */
 function overview() {
   var f = FBY.market, s = levels(f), ch = Core.change(s, from), box = SEALED.filter(function (c) { return /Booster Display$/.test(c.n); });
-  return '<h1 class="vh">Riftbound prices, decks and collection tracking</h1>' + sinceVisit() + '<div class="dash"><section class="card hero"><div class="shead"><a class="lab" href="' + link(["fund", "market"]) + '">Riftbound market ›</a>' + '</div><div class="big pc">' + pct(ch.pct) + '<small>' + (ch.partial ? "since " + day(DATES[ch.at], true) : rangeText()) + "</small></div>" + hundred(ch) + chart("c0", [{ name: f.name, s: s }], "pct") + seg() + breadth() + "</section>" +
-    '<div class="side">' + (RB.dailyCard ? RB.dailyCard() : "") + '<a class="feature deckf" href="' + ROOT + '#/decks"><b>Build a deck, see the price</b><span>Pick a legend, add cards, and buy the whole list in one go.</span><em>Build a deck</em></a>' + (countdown() ? '<section class="card soonbox"><h2>Next sets</h2>' + countdown() + "</section>" : "") + "</div></div>" +
+  return '<h1 class="vh">Riftbound prices and collection tracking</h1>' + sinceVisit() + '<div class="dash"><section class="card hero"><div class="shead"><a class="lab" href="' + link(["fund", "market"]) + '">Riftbound market ›</a>' + '</div><div class="big pc">' + pct(ch.pct) + '<small>' + (ch.partial ? "since " + day(DATES[ch.at], true) : rangeText()) + "</small></div>" + hundred(ch) + chart("c0", [{ name: f.name, s: s }], "pct") + seg() + breadth() + "</section>" +
+    '<div class="side">' + (RB.dailyCard ? RB.dailyCard() : "") + '<a class="feature indexf" href="' + ROOT + '#/my"><b>Chart your collection</b><span>Build your own index from any cards, and see how it’s doing.</span><em>Build my index</em></a>' + (countdown() ? '<section class="card soonbox"><h2>Next sets</h2>' + countdown() + "</section>" : "") + "</div></div>" +
     head("Rising", more2("#/cards?sort=up&min=5", "All gainers")) + rail(movers(1)) + head("Falling", more2("#/cards?sort=dn&min=5", "All drops")) + rail(movers(-1)) +
-    '<div class="ways tools4">' + [["#/checklists", "Set checklists", "Tick off what you own and see the cost to finish a set"], ["#/trade", "Trade checker", "Is that trade even? Find out at the table"], ["#/sealed", "Sealed prices", "Booster boxes, decks and bundles"], ["#/cards?sort=cheap&one=1&type=Champion+Unit", "Cheap champions", "Every champion, from a few cents"]].map(function (x) { return '<a class="way" href="' + ROOT + esc(x[0]) + '"><b>' + x[1] + "</b><span>" + x[2] + "</span></a>"; }).join("") + "</div>" + promo() + head("Market map", more2("#/market", "Full market")) + heat(grp("By set").concat(grp("By domain"), grp("By rarity"))) +
+    promo() + head("Market map", more2("#/market", "Full market")) + heat(grp("By set").concat(grp("By domain"), grp("By rarity"))) +
     (function (a) { return a.length ? head("At their lowest price ever") + '<p class="meta">Worth $2 or more, within 3% of their low, and at least 40% below their peak.</p>' + rail(a) : ""; })(lows()) +
     (box.length ? head("Booster boxes", more2("#/sealed", "All sealed")) + rail(box.map(function (c) { return tile(c, null, esc(c.s)); })) : "") +
     '<div class="two">' + nudge("This week’s recap", "The week’s biggest moves, with a picture to share.", "recap/") + nudge("Your watchlist", "Star cards and set a target price.", "#/watchlist") + "</div>" + '<p class="meta">Rising and falling cards were worth $5 or more at the start of the range.</p>';
@@ -301,27 +301,23 @@ function watchPage() {
     (Watch.state() === "out" ? account() : "") + (Watch.name() ? '<details><summary>Delete my account</summary><p>This permanently deletes your account and your saved watchlist.</p><button class="more" data-auth="delete">Delete my account</button></details>' : "") + '<p class="meta" id="authmsg2" role="status"></p>';
 }
 /* ---------- the card library ---------- */
-var F0 = { q: "", set: "", rar: "", sort: "price", dom: [], type: "", cost: "", min: "", one: false };
-var TYPES = [["Legend", "Legends"], ["Champion Unit", "Champions"], ["Unit", "Units"], ["Spell", "Spells"], ["Gear", "Gear"], ["Battlefield", "Battlefields"], ["Rune", "Runes"], ["Signature", "Signature cards"]];
-function isType(c, t) { return !t || (t === "Unit" ? /^(Champion |Signature )?Unit/.test(c.t) : t === "Spell" || t === "Gear" ? new RegExp("(^|Signature |;)" + t).test(c.t) : c.t.indexOf(t) === 0); }
-function fillFilters(qs) { var p = new URLSearchParams(qs); Object.keys(F0).forEach(function (k) { st[k] = k === "dom" ? p.getAll("dom") : k === "one" ? !!p.get("one") : p.get(k) || F0[k]; }); }
+var F0 = { q: "", set: "", rar: "", sort: "price", min: "", one: false };
+function fillFilters(qs) { var p = new URLSearchParams(qs); Object.keys(F0).forEach(function (k) { st[k] = k === "one" ? !!p.get("one") : p.get(k) || F0[k]; }); }
 function opts(list, cur, all) { return '<option value="">' + all + "</option>" + list.map(function (n) { var v = Array.isArray(n) ? n[0] : n, t = Array.isArray(n) ? n[1] : n; return '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + ">" + esc(t) + "</option>"; }).join(""); }
 function rarities() { var o = ["Common", "Uncommon", "Rare", "Epic", "Showcase", "Promo"], r = []; CARDS.forEach(function (c) { if (r.indexOf(c.r) < 0) r.push(c.r); }); return r.sort(function (a, b) { return o.indexOf(a) - o.indexOf(b); }); }
-function domChips(on) { return '<div class="doms" role="group" aria-label="Domains">' + Funds.DOMAINS.map(function (d) { return '<button type="button" data-dom="' + d + '" aria-pressed="' + (on.indexOf(d) >= 0) + '"><i class="pip ' + d.toLowerCase() + '"></i>' + d + "</button>"; }).join("") + "</div>"; }
 function cardsPage() {
-  return '<h1 class="title">Cards</h1><div class="filters"><input id="q" type="search" placeholder="Name, rules text, tag or set" value="' + esc(st.q) + '" aria-label="Search cards">' + domChips(st.dom) + '<div class="sel"><select id="ty" aria-label="Type">' + opts(TYPES, st.type, "All types") + '</select><select id="co" aria-label="Energy cost">' + opts(["0", "1", "2", "3", "4", "5", "6", "7+"].map(function (x) { return [x, "Energy " + x]; }), st.cost, "Any cost") + '</select><select id="sf" aria-label="Set">' + opts(SETS, st.set, "All sets") + '</select><select id="rf" aria-label="Rarity">' + opts(rarities(), st.rar, "All rarities") + '</select><select id="mi" aria-label="Lowest price">' + opts([["1", "$1 and up"], ["5", "$5 and up"], ["20", "$20 and up"], ["100", "$100 and up"]], st.min, "Any price") + '</select><select id="so" aria-label="Sort">' + [["price", "Highest price"], ["cheap", "Lowest price"], ["up", "Top gainers"], ["dn", "Top drops"], ["name", "Name"], ["cost", "Energy cost"], ["new", "Newest set"]].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === st.sort ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + '</select></div><label class="check"><input type="checkbox" id="one"' + (st.one ? " checked" : "") + "> Cheapest version of each card only</label></div>" + seg() + '<div id="list"></div>';
+  return '<h1 class="title">Cards</h1><div class="filters"><input id="q" type="search" placeholder="Name, set or tag" value="' + esc(st.q) + '" aria-label="Search cards"><div class="sel"><select id="sf" aria-label="Set">' + opts(SETS, st.set, "All sets") + '</select><select id="rf" aria-label="Rarity">' + opts(rarities(), st.rar, "All rarities") + '</select><select id="mi" aria-label="Lowest price">' + opts([["1", "$1 and up"], ["5", "$5 and up"], ["20", "$20 and up"], ["100", "$100 and up"]], st.min, "Any price") + '</select><select id="so" aria-label="Sort">' + [["price", "Highest price"], ["cheap", "Lowest price"], ["up", "Top gainers"], ["dn", "Top drops"], ["name", "Name"], ["new", "Newest set"]].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === st.sort ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + '</select></div><label class="check"><input type="checkbox" id="one"' + (st.one ? " checked" : "") + "> Cheapest version of each card only</label></div>" + seg() + '<div id="list"></div>';
 }
-function textOf(c) { return TEXT ? (TEXT[c.id.split(":")[0]] || "") : ""; }
-function find(q, list) { var ws = q.toLowerCase().split(/\s+/).filter(Boolean); return (list || CARDS).filter(function (c) { var t = c.hay || (c.hay = (c.n + " " + c.s + " " + c.r + " " + c.t + " " + c.g.join(" ") + " " + (c.no || "") + " ").toLowerCase()); return ws.every(function (w) { return t.indexOf(w) >= 0 || textOf(c).toLowerCase().indexOf(w) >= 0; }); }); }
+function find(q, list) { var ws = q.toLowerCase().split(/\s+/).filter(Boolean); return (list || CARDS).filter(function (c) { var t = c.hay || (c.hay = (c.n + " " + c.s + " " + c.r + " " + c.t + " " + c.g.join(" ") + " " + (c.no || "") + " ").toLowerCase()); return ws.every(function (w) { return t.indexOf(w) >= 0; }); }); }
 function list() {
-  var a = find(st.q).filter(function (c) { return (!st.set || c.s === st.set) && (!st.rar || c.r === st.rar) && (!st.dom.length || st.dom.every(function (d) { return c.d.indexOf(d) >= 0; })) && isType(c, st.type) && (!st.cost || (st.cost === "7+" ? c.e >= 7 : c.e === +st.cost)) && (!st.min || c.p >= +st.min); });
+  var a = find(st.q).filter(function (c) { return (!st.set || c.s === st.set) && (!st.rar || c.r === st.rar) && (!st.min || c.p >= +st.min); });
   if (st.one) { var best = {}; a.forEach(function (c) { if (!best[c.base] || c.p < best[c.base].p) best[c.base] = c; }); a = a.filter(function (c) { return best[c.base] === c; }); }
-  var by = { name: function (x, y) { return x.n.localeCompare(y.n); }, cheap: function (x, y) { return x.p - y.p; }, cost: function (x, y) { return (x.e == null ? 99 : x.e) - (y.e == null ? 99 : y.e) || x.n.localeCompare(y.n); }, "new": function (x, y) { return SETS.indexOf(x.s) - SETS.indexOf(y.s) || y.p - x.p; } }[st.sort];
+  var by = { name: function (x, y) { return x.n.localeCompare(y.n); }, cheap: function (x, y) { return x.p - y.p; }, "new": function (x, y) { return SETS.indexOf(x.s) - SETS.indexOf(y.s) || y.p - x.p; } }[st.sort];
   if (by) a.sort(by);
   if (st.sort === "up" || st.sort === "dn") { var k = st.sort === "up" ? -1 : 1; a = a.map(function (c) { var x = Core.change(c.h, from), p = (x.partial && st.range !== "Max") || x.pct == null || !steady(c.h, x.at) || !steady(c.h, c.h.length - 1) ? null : x.pct; return [c, p == null ? Infinity : k * p]; }).sort(function (x, y) { return x[1] === y[1] ? 0 : x[1] - y[1]; }).map(function (x) { return x[0]; }); }
   $("#list").innerHTML = '<p class="meta" role="status">' + a.length.toLocaleString("en-US") + (a.length === 1 ? " card" : " cards") + "</p>" + (a.length ? '<div class="grid">' + a.slice(0, st.shown).map(function (c) { return tile(c); }).join("") + "</div>" : '<div class="card empty">No cards match. Try fewer filters.<br><button class="plain" data-clear="1">Clear all filters</button></div>') + moreBtn(a.length);
 }
-function saveFilters() { var p = new URLSearchParams(); Object.keys(F0).forEach(function (k) { if (k === "dom") st.dom.forEach(function (d) { p.append("dom", d); }); else if (k === "one") { if (st.one) p.set("one", 1); } else if (st[k] && st[k] !== F0[k]) p.set(k, st[k]); }); history.replaceState(history.state, "", ROOT + "#/cards" + (p.toString() ? "?" + p : "")); }
+function saveFilters() { var p = new URLSearchParams(); Object.keys(F0).forEach(function (k) { if (k === "one") { if (st.one) p.set("one", 1); } else if (st[k] && st[k] !== F0[k]) p.set(k, st[k]); }); history.replaceState(history.state, "", ROOT + "#/cards" + (p.toString() ? "?" + p : "")); }
 
 /* ---------- search everywhere ---------- */
 function quick(q) {
@@ -359,7 +355,7 @@ function myRows() {
 }
 function promo() {
   if (Indexes.all().length) return "<h2>Your indexes</h2>" + myRows() + '<a class="more" href="' + ROOT + '#/new">Build another index</a>';
-  return '<section class="promo"><h2>Chart your collection like a stock</h2><p>Turn any cards into your own index: everything you own, every Irelia, or the deck you’re building. Free, no account needed.</p>' +
+  return '<section class="promo"><h2>Chart your collection like a stock</h2><p>Turn any cards into your own index: everything you own, every Irelia, or the cards you’re chasing. Free, no account needed.</p>' +
     '<div class="card">' + fundRow(customFund(champQuery("Irelia")), null, "Example") + fundRow(customFund(ideaQuery(IDEAS[0])), null, "Example") + '</div><div class="acts"><a class="cta" href="' + ROOT + '#/new">Build my index</a><a class="plain" href="' + ROOT + '#/my">See more ideas</a></div></section>';
 }
 function myPage() {
@@ -367,7 +363,7 @@ function myPage() {
   var way = function (to, a, b) { return '<a class="way" href="' + ROOT + to + '"><b>' + a + "</b><span>" + b + "</span></a>"; };
   return '<h1 class="title">' + (mine.length ? "Your indexes" : "Build your own index") + "</h1>" + (mine.length ? seg() + myRows() + '<p class="meta">Saved on this device only. Clearing your browser data deletes them.</p><h2>Build another</h2>' : '<p>Pick any cards and follow them as one chart. Keep it private, or make it public and share it.</p>') +
     '<div class="ways">' + way("#/new?title=My+collection", "Track my collection", "Add what you own, with quantities. See its value and your profit.") + way("#/new?title=My+deck&paste=1", "Track a deck", "Paste your decklist to follow what it costs.") + way("#/new?rules=1", "Set rules", "Choose champions, sets or prices. New cards join by themselves.") + (Watch.count() ? way("#/new?from=watchlist", "Use my watchlist", "Turn your starred cards into one chart.") : "") + "</div>" +
-    '<h2>More for your cards</h2><div class="ways">' + way("#/checklists", "Set checklists", "Tick off the cards you own, set by set.") + way("#/trade", "Trade checker", "See whether a trade is even.") + way("#/watchlist", "Watchlist", "Cards you’ve starred, with target prices.") + '</div><h2>Follow a champion</h2><select id="champ" aria-label="Champion"><option value="">Choose a champion</option>' + champs.sort().map(function (n) { return "<option>" + esc(n) + "</option>"; }).join("") + "</select>" +
+    '<h2>More for your cards</h2><div class="ways">' + way("#/watchlist", "Watchlist", "Cards you’ve starred, with target prices.") + way("#/daily", "Price Check", "Today’s five questions: which card costs more?") + '</div><h2>Follow a champion</h2><select id="champ" aria-label="Champion"><option value="">Choose a champion</option>' + champs.sort().map(function (n) { return "<option>" + esc(n) + "</option>"; }).join("") + "</select>" +
     "<h2>Ideas to try</h2>" + (mine.length ? "" : seg()) + ideaRows(IDEAS) + '<p class="meta">Changes are for the ' + rangeText().replace(/^since/, "period since") + ". Open one to save your own copy or change it.</p>";
 }
 function goneIndex() { return '<div class="empty">This index isn’t saved on this device.<br>Private indexes only open in the browser where they were made.<br><a href="' + ROOT + '#/my">Build your own index</a></div>'; }
@@ -576,7 +572,6 @@ function route(keep) {
   $("#app").innerHTML = html;
   if ($("#setlist") && v !== "set") $("#setlist").remove();
   if (v === "cards") list();
-  if (RB.after) RB.after(v);
   closeQuick(); var wn = Watch.count(); $("#wln").textContent = wn || "";
   if (v === "new" || v === "build") builderParts();
   document.querySelectorAll("nav a").forEach(function (b) { if (b.dataset.t === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
@@ -600,21 +595,19 @@ document.addEventListener("click", function (e) {
   var b = e.target.closest("button"); if (!b || !DATES.length) return;
   if (b.dataset.star) { var sc = BY[b.dataset.star]; if (!Watch.toggle(sc.id, sc.p, DATES[DATES.length - 1])) alertText("Your watchlist is full (300 cards)."); return; }
   if (b.dataset.auth) { auth(b.dataset.auth); return; }
-  if (b.dataset.dom && !b.closest("[data-own-dom]")) { var di = st.dom.indexOf(b.dataset.dom); if (di >= 0) st.dom.splice(di, 1); else st.dom.push(b.dataset.dom); st.shown = 40; b.setAttribute("aria-pressed", di < 0); list(); saveFilters(); return; }
   if (b.dataset.clear) { go(ROOT + "#/cards"); return; }
   if (b.dataset.rb) { var k = b.dataset.rb.split("."); RB.acts[k[0]](k[1], b); return; }
   if (b.dataset.r) { st.range = b.dataset.r; route(true); }
   else if (b.dataset.weight) { st.weight = b.dataset.weight; route(true); }
   else if (b.dataset.own) { st.own = b.dataset.own; route(true); }
-  else if (b.id === "more") { st.shown += 40; if ($("#list")) list(); else if (RB.more && RB.more()) { /* handled there */ } else route(true); }
+  else if (b.id === "more") { st.shown += 40; if ($("#list")) list(); else route(true); }
   else if (b.dataset.act) act(b);
 });
-document.addEventListener("input", function (e) { if (e.target.id === "q") { st.q = e.target.value; st.shown = 40; list(); saveFilters(); } else if (e.target.id === "gs") quick(e.target.value); else if (RB.input) { RB.input(e.target); draftInput(e.target); } else draftInput(e.target); });
+document.addEventListener("input", function (e) { if (e.target.id === "q") { st.q = e.target.value; st.shown = 40; list(); saveFilters(); } else if (e.target.id === "gs") quick(e.target.value); else draftInput(e.target); });
 document.addEventListener("change", function (e) {
   var t = e.target; if (t.id === "vs") { st.vs = t.checked; route(true); return; }
   if (ownChange(t)) return;
-  if (RB.change && RB.change(t)) return;
-  var key = { sf: "set", rf: "rar", so: "sort", ty: "type", co: "cost", mi: "min" }[t.id]; if (key) st[key] = t.value; else if (t.id === "one") st.one = t.checked; else return;
+  var key = { sf: "set", rf: "rar", so: "sort", mi: "min" }[t.id]; if (key) st[key] = t.value; else if (t.id === "one") st.one = t.checked; else return;
   st.shown = 40; list(); saveFilters();
 });
 function alertText(t) { var m = $("#authmsg") || $("#authmsg2"); if (m) m.textContent = t; }
@@ -649,9 +642,9 @@ Promise.all([get(ROOT + "data/latest.json"), get(ROOT + "data/series.json")]).th
   FUNDS = Funds.build(CARDS, SETS); FUNDS.forEach(function (f) { FBY[f.id] = f; });
   var u = new Date(UPDATED);
   $("#sub").textContent = "Updated " + u.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + ", " + u.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + ".";
-  Object.assign(RB, { $: $, esc: esc, money: money, pct: pct, day: day, buy: buy, art: art, tile: tile, thumb: thumb, pips: pips, stat: stat, head: head, go: go, route: route, nudge: nudge, flash: flash, customFund: customFund, levels: levels, worth: worth, find: find, textOf: textOf, cardHref: cardHref, seg: seg, rangeText: rangeText, domChips: domChips, isType: isType, st: st, ROOT: ROOT, CARDS: CARDS, BY: BY, BASES: BASES, DATES: DATES, SETS: SETS, from: function () { return from; } });
+  Object.assign(RB, { $: $, esc: esc, money: money, pct: pct, day: day, buy: buy, art: art, tile: tile, thumb: thumb, pips: pips, stat: stat, head: head, go: go, route: route, nudge: nudge, flash: flash, customFund: customFund, levels: levels, worth: worth, find: find, cardHref: cardHref, seg: seg, rangeText: rangeText, st: st, ROOT: ROOT, CARDS: CARDS, BY: BY, BASES: BASES, DATES: DATES, SETS: SETS, from: function () { return from; } });
   lastSeen();
-  get(ROOT + "data/text.json").then(function (t) { TEXT = t; var v = st.view; if (v === "card" && $("#rules") && !$("#rules").innerHTML) route(true); else if (v === "cards" && st.q) list(); }).catch(function () { /* search still covers names */ });
+  get(ROOT + "data/text.json").then(function (t) { TEXT = t; var v = st.view; if (v === "card" && $("#rules") && !$("#rules").innerHTML) route(true); }).catch(function () { /* search still covers names */ });
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register(ROOT + "sw.js").catch(function () { /* works without it */ });
   try { // back from Google or Discord: return to the watchlist, keeping the one-time code for Supabase to read
     if (sessionStorage.getItem("signing-in") && /[?&](code|error)=/.test(location.search)) history.replaceState({}, "", ROOT + location.search + "#/watchlist");
