@@ -8,7 +8,7 @@ var Watch = (function () {
   function write(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } }
   function clean(o) { // keep only well-formed entries
     var out = {}; Object.keys(o && typeof o === "object" ? o : {}).slice(0, MAX).forEach(function (k) {
-      var e = o[k]; if (/^\d+:/.test(k) && e && typeof e.p === "number" && /^\d{4}-\d\d-\d\d$/.test(e.t)) out[k] = { t: e.t, p: e.p };
+      var e = o[k]; if (/^\d+:/.test(k) && e && typeof e.p === "number" && /^\d{4}-\d\d-\d\d$/.test(e.t)) { out[k] = { t: e.t, p: e.p }; if (typeof e.g === "number" && e.g > 0) out[k].g = e.g; }
     }); return out;
   }
   function tell() { listeners.forEach(function (f) { f(); }); }
@@ -69,6 +69,7 @@ var Watch = (function () {
       else { if (Object.keys(cards).length >= MAX) return false; cards[id] = { t: date, p: price }; }
       keep(); push(); tell(); return true;
     },
+    goal: function (id, price) { if (!cards[id]) return; if (price) cards[id].g = price; else delete cards[id].g; keep(); push(); tell(); }, // target price
     signIn: function (provider, home) { // leaves the page, then comes back to `home`
       return say(sb.auth.signInWithOAuth({ provider: provider, options: { redirectTo: location.origin + home } }));
     },

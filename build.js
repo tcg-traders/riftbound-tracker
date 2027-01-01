@@ -8,7 +8,7 @@ const SITE = process.env.SITE_URL || `https://${owner.toLowerCase()}.github.io/$
 
 const read = f => JSON.parse(fs.readFileSync(f, "utf8"));
 const latest = read("data/latest.json"), D = Funds.prepare(latest, read("data/series.json"));
-const { dates, cards, sets, released } = D, today = dates[dates.length - 1];
+const { dates, cards, sets, released, sealed } = D, today = dates[dates.length - 1];
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = n => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 const day = (d, y = true) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", ...(y && { year: "numeric" }), timeZone: "UTC" });
@@ -22,7 +22,7 @@ const AD = AFFILIATE_PREFIX || IMPACT_TAG, DISCLOSURE = AD ? '<div class="banner
 
 /* ---------- page shell ---------- */
 const shell = fs.readFileSync("index.html", "utf8");
-const ASSETS = ["style.css", "config.js", "core.js", "funds.js", "indexes.js", "watchlist.js", "app.js"];
+const ASSETS = ["style.css", "config.js", "core.js", "funds.js", "indexes.js", "watchlist.js", "app.js", "decks.js", "daily.js"];
 const V = crypto.createHash("sha1").update(ASSETS.map(f => fs.readFileSync(f)).join()).digest("hex").slice(0, 8);
 const urls = [];
 function write(p, text) { const f = path.join(OUT, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); }
@@ -32,12 +32,13 @@ function page(p, o) { // p: "" or "card/x/"; o: title, desc, main, after, image,
 <link rel="canonical" href="${esc(url)}">
 <meta property="og:title" content="${esc(o.title || NAME)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:type" content="website">${o.image ? `<meta property="og:image" content="${esc(o.image)}"><meta name="twitter:card" content="${o.wide ? "summary_large_image" : "summary"}">` : ""}
 `;
-  const foot = [...sets.map(s => `<a href="${up}set/${Funds.slugify(s)}/">${esc(s)}</a>`), `<a href="${up}your-own-index/">Build your own index</a>`, `<a href="${up}recap/">Weekly recap</a>`, `<a href="${up}privacy/">Privacy</a>`].join(" · ");
+  const foot = [...sets.map(s => `<a href="${up}set/${Funds.slugify(s)}/">${esc(s)}</a>`), `<a href="${up}deck-builder/">Deck builder</a>`, `<a href="${up}sealed/">Sealed prices</a>`, `<a href="${up}your-own-index/">Build your own index</a>`, `<a href="${up}recap/">Weekly recap</a>`, `<a href="${up}privacy/">Privacy</a>`].join(" · ");
   let h = shell.replace("<!--head-->", () => head).replace(/<title>.*?<\/title>/, () => `<title>${esc(title)}</title>`)
     .replace(/<main id="app">.*?<\/main>/s, () => `<main id="app">${o.main}</main>${o.after || ""}`).replace("<!--links-->", () => foot).replace('<div id="ad"></div>', () => `<div id="ad">${DISCLOSURE}</div>`)
     .replace('class="brand" href="./"', `class="brand" href="${up}"`).replace(/href="#\//g, `href="${up}#/`);
   for (const a of ASSETS) h = h.replace(`"${a}"`, `"${up}${a}?v=${V}"`);
-  if (o.app === false) h = h.replace(/<script src=.*<\/script>\n/g, "").replace('<div class="sub" id="sub">&nbsp;</div>', "");
+  for (const f of ["icon.svg", "icon-180.png", "app.webmanifest", "fonts/geist.woff2"]) h = h.replace(`"${f}"`, `"${up}${f}"`);
+  if (o.app === false) h = h.replace(/<script src=.*<\/script>\n/g, "").replace(/ {2}<form id="gsf"[\s\S]*?<\/form>\n/, "").replace('<span id="sub"></span> ', "").replace('class="wl"', 'class="wl" style="margin-left:auto"');
   write(p + (p.endsWith(".html") ? "" : "index.html"), h);
   if (!o.hidden) urls.push([url, o.date || today]);
 }
@@ -53,7 +54,7 @@ function curve(s, w, h, pad = 4) {
 const byChamp = {}; cards.forEach(c => { if (c.ch) (byChamp[c.ch] = byChamp[c.ch] || []).push(c); });
 const links = (list, up, sets) => `<ul class="links">${list.map(c => `<li><a href="${up}card/${c.slug}/">${esc(c.n)}</a> <span class="meta">${sets ? esc(c.s) + " · " : ""}${money(c.p)}</span></li>`).join("")}</ul>`;
 const WINDOWS = [["1 week", 7], ["1 month", 30], ["3 months", 91], ["6 months", 182], ["1 year", 365]];
-const slugs = new Set();
+const TEXT = fs.existsSync("data/text.json") ? read("data/text.json") : {}, slugs = new Set();
 for (const c of cards) {
   if (slugs.has(c.slug)) throw new Error("Two cards share the address " + c.slug);
   slugs.add(c.slug);
@@ -61,6 +62,7 @@ for (const c of cards) {
   const all = Core.stats(c.h, 0), first = dates[Core.change(c.h, 0).at], month = moves.find(m => m[0] === "1 month"), up = "../../";
   const main = `<div class="head">${https(c.img) ? `<img alt="${esc(c.n)}" src="${esc(c.img)}" width="120">` : ""}<div><h1 class="title">${esc(c.n)}</h1><p class="meta"><a href="${up}set/${Funds.slugify(c.s)}/">${esc(c.s)}</a> · ${esc(c.r)}</p><div class="big">${money(c.p)}</div><a class="cta" href="${esc(buyUrl(c.u))}" target="_blank" rel="noopener nofollow${AD ? " sponsored" : ""}">Buy on TCGplayer</a></div></div>
 <p>${esc(c.n)} from ${esc(c.s)} has a TCGplayer market price of ${money(c.p)} as of ${day(today)}${month ? `, ${inWords(month[1].pct)} over the past month` : ""}. Since ${day(first)} it has ranged from ${money(all.low)} to ${money(all.high)}.</p>
+${TEXT[c.id.split(":")[0]] ? `<div class="rules">${esc(TEXT[c.id.split(":")[0]].replace(/\n?Disclaimer:[\s\S]*$/, "")).replace(/\n/g, "<br>")}</div>` : ""}${c.t ? `<p class="meta">${esc([c.t.replace(/;/g, " "), c.d.join(" and "), c.e != null ? "Energy " + c.e : "", c.m ? "Might " + c.m : "", c.g.join(", ")].filter(Boolean).join(" · "))}</p>` : ""}
 <section class="card hero"><svg viewBox="0 0 320 110" width="100%" role="img" aria-label="Price history since ${day(first)}"><path class="line" d="${curve(c.h, 320, 110)}"/></svg></section>
 ${moves.length ? `<table><thead><tr><th>Period</th><th>Price then</th><th>Change</th></tr></thead><tbody>${moves.map(m => `<tr><td>${m[0]}</td><td>${money(c.h[m[1].at])}</td><td>${chg(m[1].pct)}</td></tr>`).join("")}</tbody></table>` : ""}
 ${c.ch && byChamp[c.ch].length > 1 ? `<h2>Other ${esc(c.ch)} cards</h2>${links(byChamp[c.ch].filter(x => x !== c).slice(0, 24), up, true)}` : ""}`;
@@ -76,6 +78,15 @@ for (const s of sets) {
     after: `<section id="setlist"><h2>Every tracked ${esc(s)} card</h2>${links(list, "../../")}</section>`
   });
 }
+
+/* ---------- sealed products ---------- */
+for (const c of sealed) {
+  const all = Core.stats(c.h, 0), first = dates[Core.change(c.h, 0).at], m = Core.change(c.h, Core.startIndex(dates, 30)), up = "../../", month = m.pct != null && !m.partial;
+  page(`sealed/${c.slug}/`, { title: `${c.n} price`, image: https(c.img), desc: `${c.n} is ${money(c.p)} on TCGplayer as of ${day(today)}${month ? `, ${inWords(m.pct)} in a month` : ""}. Price history chart, highs and lows.`,
+    main: `<div class="head">${https(c.img) ? `<img alt="${esc(c.n)}" src="${esc(c.img)}" width="130">` : ""}<div><h1 class="title">${esc(c.n)}</h1><p class="meta">${esc(c.s)}</p><div class="big">${money(c.p)}</div><a class="cta" href="${esc(buyUrl(c.u))}" target="_blank" rel="noopener nofollow${AD ? " sponsored" : ""}">Buy on TCGplayer</a></div></div><p>Since ${day(first)} it has ranged from ${money(all.low)} to ${money(all.high)}.</p><section class="card hero"><svg viewBox="0 0 320 110" width="100%" role="img" aria-label="Price history since ${day(first)}"><path class="line" d="${curve(c.h, 320, 110)}"/></svg></section>` });
+}
+page("sealed/", { title: "Riftbound booster box and sealed prices", app: false, desc: `Today’s prices for ${sealed.length} Riftbound booster boxes, decks and bundles, with price history.`,
+  main: `<h1 class="title">Riftbound sealed product prices</h1><p>TCGplayer market prices as of ${day(today)}. Open one for its price history.</p><a class="cta" href="../#/sealed">Open with charts</a><ul class="links">${sealed.map(c => `<li><a href="${c.slug}/">${esc(c.n)}</a> <span class="meta">${money(c.p)}</span></li>`).join("")}</ul>` });
 
 /* ---------- weekly recap ---------- */
 const funds = Funds.build(cards, sets), at = (s, k) => s.slice(0, k + 1);
@@ -144,8 +155,8 @@ ${list("Biggest gainers", r.up)}${list("Biggest drops", r.down)}${r.sets.length 
 page("privacy/", {
   title: "Privacy", desc: "What this site stores and how to delete it.", app: false, main: `<h1 class="title">Privacy</h1>
 <p>You can use every chart without an account.</p>
-<h2>Without an account</h2><p>Your watchlist and the indexes you build stay in your own browser. They aren’t sent to us. Clearing your browser data removes them.</p>
-<h2>Public indexes</h2><p>If you make an index public, its name and cards are written into the link itself. Anyone you give the link to can see them. How many copies you own is included only if you choose that, and what you paid never is. We don’t keep a copy, so we can’t take back a link you’ve sent.</p>
+<h2>Without an account</h2><p>Your watchlist, target prices, decks, daily game results and the indexes you build stay in your own browser, along with the date of your last visit. They aren’t sent to us. Clearing your browser data removes them.</p>
+<h2>Shared decks and public indexes</h2><p>A deck link holds its name and cards. If you make an index public, its name and cards are written into the link itself. Anyone you give the link to can see them. How many copies you own is included only if you choose that, and what you paid never is. We don’t keep a copy, so we can’t take back a link you’ve sent.</p>
 ${SUPABASE ? `<h2>With an account</h2><p>You can sign in with Google or Discord. They send us your email address, name, profile picture and account ID. We store those and your watchlist (the cards, the day you added each one, and its price that day). We use them only to sign you in and show your list on your devices. We don’t sell them or use them for ads, and we don’t send marketing email.</p>
 <p>We never see your Google or Discord password, and we can’t read your messages, servers or files. Accounts run on Supabase, which stores this data and keeps sign-in records such as IP addresses. See <a href="https://supabase.com/privacy">Supabase’s privacy policy</a>.</p>
 <h2>Deleting your data</h2><p>Open <a href="../#/watchlist">Watchlist</a> while signed in and choose <b>Delete my account</b>. Your account and saved list are deleted right away. Supabase may keep backups and logs for a limited time. You can also remove this site’s access in your Google or Discord settings.</p>` : ""}
@@ -154,7 +165,11 @@ ${SUPABASE ? `<h2>With an account</h2><p>You can sign in with Google or Discord.
 ${SUPABASE ? "<h2>Children</h2><p>Accounts are for people 13 and older.</p>" : ""}
 <h2>Questions</h2><p>Open an issue on <a href="https://github.com/${esc(owner)}/${esc(repo)}/issues">GitHub</a>. Issues are public, so don’t include private details.</p><p class="meta">Last updated December 31, 2026.</p>`
 });
-/* ---------- a page search engines can find for the index builder ---------- */
+/* ---------- pages search engines can find for the tools ---------- */
+page("deck-builder/", { title: "Riftbound deck builder with prices", app: false, desc: "Free Riftbound deck builder. Pick a legend, add cards, check the deck rules, see today’s price, and buy the whole list or only what you’re missing.",
+  main: `<div class="prose"><h1 class="title">Riftbound deck builder with live prices</h1><p>Pick a legend and the builder shows only the cards that fit its domains. It counts your 40-card main deck, 12 runes and 3 battlefields, and shows what the list costs today using the cheapest version of each card.</p><a class="cta" href="../#/decks">Build a deck</a>
+<h2>Already have a list?</h2><p>Paste it to see the price. Then buy every card in one go on TCGplayer.</p><h2>Own some of it?</h2><p>Save your collection as an index and the builder works out which cards you still need and what they cost.</p><h2>Share it</h2><p>Copy a link to your deck for your team, or copy it as plain text. It’s free and you don’t need an account.</p></div>
+<h2>Legends</h2><ul class="links">${[...new Map(cards.filter(c => /^Legend/.test(c.t) && !c.v && !c.soon).map(c => [c.base, c])).values()].sort((a, b) => a.base.localeCompare(b.base)).map(c => `<li><a href="../card/${c.slug}/">${esc(c.base)}</a> <span class="meta">${esc(c.d.join(" and "))} · ${money(c.p)}</span></li>`).join("")}</ul>` });
 page("your-own-index/", {
   title: "Track your Riftbound collection with your own index", app: false,
   desc: "Free Riftbound collection tracker. Turn the cards you own, a deck or a champion into one price chart. Keep it private or share it. No account needed.",
@@ -167,14 +182,18 @@ page("your-own-index/", {
 });
 const topCards = cards.slice(0, 30);
 page("", {
-  desc: `Daily prices, price history charts and index funds for ${cards.length.toLocaleString("en-US")} Riftbound cards. Build your own index to track your collection.`,
-  main: `<h1 class="title">Riftbound card prices and index funds</h1><p>Daily price charts for ${cards.length.toLocaleString("en-US")} Riftbound cards, updated ${day(today)}.</p><p><a href="your-own-index/">Build your own index</a> to track your collection, a deck or every card of one champion.</p><h2>Most valuable cards</h2>${links(topCards, "", true)}`
+  desc: `Daily prices, price history charts and rules text for ${cards.length.toLocaleString("en-US")} Riftbound cards. Build and price decks, track your collection, and play the daily Price Check.`,
+  main: `<h1 class="title">Riftbound card prices, decks and collection tracking</h1><p>Daily price charts for ${cards.length.toLocaleString("en-US")} Riftbound cards, updated ${day(today)}.</p><p><a href="deck-builder/">Build a deck</a> and see what it costs, or <a href="your-own-index/">build your own index</a> to track your collection, a deck or every card of one champion.</p><h2>Most valuable cards</h2>${links(topCards, "", true)}`
 });
 // Any other address: the app works out what was meant, for example a card whose name has changed.
 page("404.html", { title: "Page not found", hidden: true, up: new URL(SITE).pathname, main: '<div class="empty">Loading…</div>' });
 for (const f of ASSETS) write(f, fs.readFileSync(f));
-for (const f of ["latest.json", "series.json"]) write("data/" + f, fs.readFileSync("data/" + f));
-recaps().then(n => {
+for (const f of ["latest.json", "series.json", "text.json"]) if (fs.existsSync("data/" + f)) write("data/" + f, fs.readFileSync("data/" + f));
+for (const f of ["icon.svg", "fonts/geist.woff2", "fonts/bricolage.woff2"]) write(f, fs.readFileSync(f));
+write("sw.js", fs.readFileSync("sw.js", "utf8").replace("VERSION", V));
+write("app.webmanifest", JSON.stringify({ name: NAME, short_name: "Rift Prices", start_url: "./", scope: "./", display: "standalone", background_color: "#0b1316", theme_color: "#0b1316", description: "Riftbound card prices, decks and collection tracking", icons: [["icon-192.png", "192x192"], ["icon-512.png", "512x512"]].map(([src, sizes]) => ({ src, sizes, type: "image/png", purpose: "any maskable" })) }));
+async function icons() { const sharp = require("sharp"), svg = fs.readFileSync("icon.svg"), full = Buffer.from(String(svg).replace('rx="112"', "")); for (const n of [180, 192, 512]) write(`icon-${n}.png`, await sharp(full, { density: 300 }).resize(n, n).png().toBuffer()); }
+icons().then(recaps).then(n => {
   write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${esc(u[0])}</loc><lastmod>${u[1]}</lastmod></url>`).join("\n")}\n</urlset>\n`);
-  console.log(`${urls.length} pages: ${cards.length} cards, ${sets.length} sets, ${n} recaps`);
+  console.log(`${urls.length} pages: ${cards.length} cards, ${sealed.length} sealed products, ${sets.length} sets, ${n} recaps`);
 }).catch(e => { console.error(e); process.exit(1); });

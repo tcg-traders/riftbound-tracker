@@ -2,6 +2,7 @@
 var Funds = (function () {
   var C = typeof Core !== "undefined" ? Core : require("./core.js");
 
+  var DOMAINS = ["Fury", "Calm", "Mind", "Body", "Chaos", "Order"];
   function slugify(s) { return s.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
   function slug(c) { return slugify(c.n) + "-" + c.id.split(":")[0]; }
   function champion(n) { var i = n.indexOf(","); return i > 0 ? n.slice(0, i).replace("Rek'sai", "Rek'Sai") : ""; }
@@ -13,14 +14,22 @@ var Funds = (function () {
   function prepare(latest, series) {
     var dates = series.dates, rel = {};
     latest.sets.forEach(function (s) { rel[s.name] = s.published; });
-    var cards = latest.cards.filter(function (c) { return series.s[c.id]; });
+    var cards = latest.cards.filter(function (c) { return series.s[c.id]; }), plain = {};
+    cards.forEach(function (c) { if (/:Normal$/.test(c.id)) plain[c.id.split(":")[0]] = 1; });
     cards.forEach(function (c) {
       c.h = C.unpack(series.s[c.id], dates.length); c.rel = rel[c.s]; c.f = C.settled(c.h, dates, c.rel);
-      c.v = version(c.n); c.ch = champion(c.n); c.slug = slug(c);
+      c.slug = slug(c); c.foil = /:Foil$/.test(c.id);
+      if (!plain[c.id.split(":")[0]]) c.n = c.n.replace(/ \(Foil\)$/, ""); // only say "Foil" when there is a plain one too
+      c.v = version(c.n); c.ch = champion(c.n); c.d = c.d || []; c.g = c.g || []; c.t = c.t || "";
+      c.base = c.n.replace(/\s*\([^)]*\)/g, "").trim(); c.token = /Token/.test(c.t) || /\/\//.test(c.n); c.soon = c.rel > dates[dates.length - 1];
     });
     var sets = latest.sets.slice().sort(function (a, b) { return a.published < b.published ? 1 : -1; })
       .map(function (s) { return s.name; }).filter(function (n) { return cards.some(function (c) { return c.s === n; }); });
-    return { dates: dates, cards: cards, sets: sets, released: rel };
+    var sealed = (latest.sealed || []).filter(function (c) { return series.s[c.id]; });
+    sealed.forEach(function (c) {
+      c.slug = slug(c); c.sealed = true; c.h = C.unpack(series.s[c.id], dates.length); c.f = c.h; c.r = "Sealed"; c.v = c.ch = c.t = ""; c.d = []; c.g = []; c.base = c.n;
+    });
+    return { dates: dates, cards: cards, sets: sets, released: rel, sealed: sealed, soon: latest.soon || [] };
   }
 
   function build(CARDS, SETS) {
@@ -34,6 +43,7 @@ var Funds = (function () {
     add({ id: "market", g: "Market", name: "Total Market", d: "Every tracked card worth $1 or more", test: any });
     add({ id: "top50", g: "Market", name: "Rift 50", d: "The 50 most valuable cards, reselected each month", test: any, top: 50 });
     SETS.forEach(function (s) { add({ id: "set:" + s, set: s, g: "By set", name: s, d: "Cards from " + s, startShare: 0.4, test: function (c) { return c.s === s; } }); });
+    DOMAINS.forEach(function (d) { add({ id: "domain:" + d, g: "By domain", name: d, d: "Every " + d + " card, including two-domain cards", test: function (c) { return c.d.indexOf(d) >= 0; } }); });
     var rars = []; CARDS.forEach(function (c) { if (rars.indexOf(c.r) < 0) rars.push(c.r); });
     rars.forEach(function (r) { add({ id: "rarity:" + r, g: "By rarity", name: r, d: r + " cards from every set", test: function (c) { return c.r === r; } }); });
     ["Signature", "Metal", "Overnumbered", "Alternate art"].forEach(function (v) { add({ id: "version:" + v, g: "By version", name: v, d: v + " versions from every set", test: function (c) { return c.v === v; } }); });
@@ -47,6 +57,6 @@ var Funds = (function () {
   function levels(f, dates, weight) {
     return C.fund(f.cards.map(function (c) { return c.f; }), dates, { weight: weight, min: f.min, max: f.max, top: f.top, startShare: f.startShare, list: f.list, qty: f.qty });
   }
-  return { slugify: slugify, slug: slug, prepare: prepare, build: build, levels: levels };
+  return { DOMAINS: DOMAINS, slugify: slugify, slug: slug, prepare: prepare, build: build, levels: levels };
 })();
 if (typeof module !== "undefined") module.exports = Funds;

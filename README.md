@@ -1,6 +1,6 @@
 # Riftbound Price Tracker
 
-Price charts and index funds for Riftbound cards above Uncommon, plus every card in promo sets.
+Prices, decks and collection tracking for every Riftbound card and sealed product.
 
 ## Files
 
@@ -12,6 +12,9 @@ Price charts and index funds for Riftbound cards above Uncommon, plus every card
 | `build.js` | Builds the published site: a page for every card and set, the weekly recap with its image, the privacy notice and the sitemap. |
 | `funds.js` | Fund definitions. |
 | `indexes.js` | Visitors' own indexes: saving them on the device, writing them into links, and reading pasted lists. |
+| `decks.js` | Deck builder: rules checks, price, buying the list on TCGplayer, and links to share. |
+| `daily.js` | Price Check, the daily game. |
+| `sw.js`, `icon.svg`, `fonts/` | Installing the site as an app, its icon, and its fonts (Geist and Bricolage Grotesque, SIL Open Font License). |
 | `watchlist.js` | Watchlists and sign-in. |
 | `supabase.sql` | Sets up the Supabase database so each watchlist is private to its owner. Run once in its SQL editor. |
 | `core.js` | The index-fund maths. |
