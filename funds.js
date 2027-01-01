@@ -34,7 +34,19 @@ var Funds = (function () {
     return { dates: dates, cards: cards, sets: sets, released: rel, sealed: sealed, soon: latest.soon || [] };
   }
 
-  function build(CARDS, SETS) {
+  // RB 200 <year>: the 200 most valuable cards on the first day of each year we have from its start, never changed afterwards
+  function yearly(CARDS, dates) {
+    var out = [], h = CARDS.map(function (c) { return c.f; }), last = +dates[dates.length - 1].slice(0, 4);
+    for (var y = last; y >= 2026; y--) {
+      var d = 0; while (d < dates.length && dates[d] < y + "-01-01") d++;
+      if (d === dates.length || dates[d].slice(0, 4) !== String(y)) continue;
+      var pick = C.holdings(h, d, { top: 200 }); var pool = C.holdings(h, d, {}).length;
+      if (pick.length < 200) continue;
+      out.push({ id: "rb200:" + y, g: "RB 200", name: "RB 200 " + y, year: y, start: dates[d], top: 200, d: "The 200 most expensive cards when " + y + " began. The list never changes." + (pool < 300 ? " Only " + pool + " cards were worth $1 or more then, so most of them made it." : ""), cards: pick.map(function (x) { return CARDS[x[0]]; }) });
+    }
+    return out;
+  }
+  function build(CARDS, SETS, dates) {
     var out = [];
     function add(f) {
       f.cards = CARDS.filter(f.test);
@@ -44,6 +56,7 @@ var Funds = (function () {
     var any = function () { return true; };
     add({ id: "market", g: "Market", name: "Total Market", d: "Every tracked card worth $1 or more", test: any });
     add({ id: "top50", g: "Market", name: "Rift 50", d: "The 50 most valuable cards, reselected each month", test: any, top: 50 });
+    if (dates) out = out.concat(yearly(CARDS, dates));
     SETS.forEach(function (s) { add({ id: "set:" + s, set: s, g: "By set", name: s, d: "Cards from " + s, startShare: 0.4, test: function (c) { return c.s === s; } }); });
     DOMAINS.forEach(function (d) { add({ id: "domain:" + d, g: "By domain", name: d, d: "Every " + d + " card, including two-domain cards", test: function (c) { return c.d.indexOf(d) >= 0; } }); });
     var rars = []; CARDS.forEach(function (c) { if (rars.indexOf(c.r) < 0) rars.push(c.r); });
@@ -57,7 +70,7 @@ var Funds = (function () {
     return out;
   }
   function levels(f, dates, weight) {
-    return C.fund(f.cards.map(function (c) { return c.f; }), dates, { weight: weight, min: f.min, max: f.max, top: f.top, startShare: f.startShare, list: f.list, qty: f.qty });
+    return C.fund(f.cards.map(function (c) { return c.f; }), dates, { weight: weight, min: f.min, max: f.max, top: f.top, start: f.start, startShare: f.startShare, list: f.list, qty: f.qty });
   }
   return { DOMAINS: DOMAINS, slugify: slugify, slug: slug, prepare: prepare, build: build, levels: levels };
 })();

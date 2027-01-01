@@ -166,3 +166,4 @@ footer{color:var(--mu);font-size:12.5px;margin:48px 0 20px;padding-top:16px;bord
 @media (min-width:900px){.promo>.acts{align-self:start}}
 .filters .sel{margin-top:10px}
 .art{position:relative}.art::before{content:attr(data-name);position:absolute;inset:0;display:grid;place-items:center;padding:12px;text-align:center;font:600 13px/1.3 Geist,system-ui,sans-serif;color:var(--mu);overflow-wrap:anywhere}.art img{position:relative;background:var(--soft)}.art.box img{background:#fff}.art.box::before{color:#4b5b61}.cardart .meta{text-align:center;margin-top:10px}.fan .art{position:absolute}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}.duo b,.duo .meta{display:block}.duo b{font-size:14.5px}.duo .big{margin:2px 0}@media (max-width:420px){.duo .pc>.chg:first-child{font-size:27px}}

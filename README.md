@@ -27,7 +27,7 @@ To refresh by hand: **Actions**, **Update prices**, **Run workflow**.
 
 ## Index funds
 
-Each fund shows a % change: $100 put in at the start of the period becomes $100 plus that %. Holdings reset on the first day of each month, and when a release grows the pool of cards by 25%. Cards qualify by their price on that day, with a $1 minimum, starting a week after their set's release. "Same $ in each card" weights every card equally; "One copy of each" follows the total cost of the group.
+Each fund shows a % change: $100 put in at the start of the period becomes $100 plus that %. Holdings reset on the first day of each month, and when a release grows the pool of cards by 25%. Cards qualify by their price on that day, with a $1 minimum, starting a week after their set's release. "Typical card" weights every card equally; "One of every card" follows the total cost of the group. RB 200 <year> takes the 200 most expensive cards on the first day of a year and never changes them; a new one appears by itself each January.
 
 ## Visitors' own indexes
 

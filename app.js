@@ -55,12 +55,12 @@ function customFund(qs) {
 function weightOf(f) { return f.list ? st.own : st.weight; }
 function copies(f, c) { if (!f.qty) return 1; if (!f.at) { f.at = {}; f.cards.forEach(function (x, i) { f.at[x.id] = f.qty[i]; }); } return f.at[c.id]; }
 function worth(f) { return heldNow(f).reduce(function (a, c) { return a + c.p * copies(f, c); }, 0); }
-function levels(f) {
-  var w = weightOf(f), k = f.id + "|" + w;
+function levels(f, w) {
+  w = w || weightOf(f); var k = f.id + "|" + w;
   return cache[k] || (cache[k] = Funds.levels(f, DATES, w));
 }
 function heldNow(f) {
-  if (f.list) return f.cards;
+  if (f.list || f.start) return f.cards;
   return Core.holdings(f.cards.map(function (c) { return c.f; }), DATES.length - 1, f).map(function (x) { return f.cards[x[0]]; });
 }
 
@@ -134,7 +134,7 @@ function seg() {
   return '<div class="seg" role="group" aria-label="Time range">' + RANGES.map(function (r) { return '<button data-r="' + r[0] + '" aria-pressed="' + (r[0] === st.range) + '">' + r[0] + "</button>"; }).join("") + "</div>";
 }
 function weightSeg() {
-  return '<div class="seg small" role="group" aria-label="Fund weighting">' + [["equal", "Same $ in each card"], ["value", "One copy of each"]].map(function (w) { return '<button data-weight="' + w[0] + '" aria-pressed="' + (w[0] === st.weight) + '">' + w[1] + "</button>"; }).join("") + "</div>";
+  return '<div class="seg small" role="group" aria-label="Fund weighting">' + [["equal", "Typical card"], ["value", "One of every card"]].map(function (w) { return '<button data-weight="' + w[0] + '" aria-pressed="' + (w[0] === st.weight) + '">' + w[1] + "</button>"; }).join("") + "</div>";
 }
 function rangeText() {
   var days = RANGES.filter(function (r) { return r[0] === st.range; })[0][1];
@@ -171,7 +171,7 @@ function monthly(s, head) {
   for (var i = 0; i < DATES.length; i++) if (s[i] != null && (i === DATES.length - 1 || DATES[i + 1].slice(0, 7) !== DATES[i].slice(0, 7))) { rows.push([DATES[i], s[i], prev == null ? null : (s[i] / prev - 1) * 100]); prev = s[i]; }
   return '<details><summary>Month by month</summary><table><thead><tr><th>Month end</th><th>' + head + "</th><th>Change</th></tr></thead><tbody>" + rows.reverse().map(function (r) { return "<tr><td>" + day(r[0], true) + "</td><td>" + money(r[1]) + "</td><td>" + pct(r[2]) + "</td></tr>"; }).join("") + "</tbody></table></details>";
 }
-var RULES = '<details><summary>How the funds work</summary><p><b>What the number means.</b> An index has no price of its own. It shows how a group of cards moved together, as a % change, like the S&amp;P 500 does for stocks. “+27%” means $100 spread over those cards would have become $127.</p><p>Each fund holds real cards from the tracked list. Holdings reset on the first day of every month, and when a new release adds many cards. Cards qualify by their price on that day, not today’s, so past winners aren’t picked with hindsight. Cards under $1 are left out.</p><p>A card joins a week after its set’s release, once it has a week of prices. Preorder and launch-week prices swing wildly, so the funds skip them. That also means the usual price drop right after a release isn’t counted.</p><p><b>Same $ in each card</b> shows how the typical card did. <b>One copy of each</b> follows the total cost of the group, so a few expensive cards drive it.</p><p>These are not investments you can buy. They ignore selling fees, shipping and condition, and market prices of rarely sold cards can lag or jump.</p></details>';
+var RULES = '<details id="how"><summary>How the numbers work</summary><p><b>What the number means.</b> An index has no price of its own. It shows how a group of cards moved together, as a % change. “+27%” means $100 spread over those cards would have become $127.</p><p><b>Typical card</b> puts the same dollars in every card, so a $2 card counts as much as a $2,000 one. <b>One of every card</b> buys one copy of each, so the most expensive cards drive it. They can point in opposite directions when a few expensive cards rise while most cards fall.</p><p><b>How new cards join.</b> A card joins a week after its set’s release, once it has a week of prices, because launch prices are erratic. It comes in at the next reset: the first day of each month, or sooner if a release adds a lot of cards. Joining never moves the index. Only price changes after that do. New cards often keep falling for weeks, and that does count.</p><p>At each reset, cards qualify by their price on that day, not today’s, so past winners aren’t picked with hindsight. Cards under $1 are left out.</p><p><b>RB 200</b> works differently. Each one takes the 200 most expensive cards when its year begins and keeps those same cards for good. A card still has to be past its first week to be picked.</p><p>These are not investments you can buy. They ignore selling fees, shipping and condition, and market prices of rarely sold cards can lag or jump.</p></details>';
 
 /* ---------- pages ---------- */
 /* ---------- pieces for the new pages ---------- */
@@ -236,8 +236,8 @@ function countdown() {
 
 /* ---------- home ---------- */
 function overview() {
-  var f = FBY.market, s = levels(f), ch = Core.change(s, from), box = SEALED.filter(function (c) { return /Booster Display$/.test(c.n); });
-  return '<h1 class="vh">Riftbound prices and collection tracking</h1>' + sinceVisit() + '<div class="dash"><section class="card hero"><div class="shead"><a class="lab" href="' + link(["fund", "market"]) + '">Riftbound market ›</a>' + '</div><div class="big pc">' + pct(ch.pct) + '<small>' + (ch.partial ? "since " + day(DATES[ch.at], true) : rangeText()) + "</small></div>" + hundred(ch) + chart("c0", [{ name: f.name, s: s }], "pct") + seg() + breadth() + "</section>" +
+  var f = FBY.market, s = levels(f, "equal"), s2 = levels(f, "value"), ch = Core.change(s, from), ch2 = Core.change(s2, from), box = SEALED.filter(function (c) { return /Booster Display$/.test(c.n); });
+  return '<h1 class="vh">Riftbound prices and collection tracking</h1>' + sinceVisit() + '<div class="dash"><section class="card hero"><div class="shead"><a class="lab" href="' + link(["fund", "market"]) + '">Riftbound market ›</a>' + '</div><div class="duo"><div><div class="big pc">' + pct(ch.pct) + '</div><b><i class="key"></i>Typical card</b><span class="meta">Same dollars in each</span></div><div><div class="big pc">' + pct(ch2.pct) + '</div><b><i class="key bench"></i>One of every card</b><span class="meta">Pricey cards count most</span></div></div><p class="unit">' + (ch.partial ? "Since " + day(DATES[ch.at], true) : rangeText().replace(/^./, function (x) { return x.toUpperCase(); })) + "</p>" + chart("c0", [{ name: "Typical card", s: s }, { name: "One of every card", s: s2 }], "pct") + seg() + '<p class="meta">New cards join a week or more after release. Joining doesn’t move either number, only later price changes do. <a href="' + link(["fund", "market"]) + '?how">How it works</a></p>' + breadth() + "</section>" +
     '<div class="side">' + (RB.dailyCard ? RB.dailyCard() : "") + '<a class="feature indexf" href="' + ROOT + '#/my"><b>Chart your collection</b><span>Build your own index from any cards, and see how it’s doing.</span><em>Build my index</em></a>' + (countdown() ? '<section class="card soonbox"><h2>Next sets</h2>' + countdown() + "</section>" : "") + "</div></div>" +
     head("Rising", more2("#/cards?sort=up&min=5", "All gainers")) + rail(movers(1)) + head("Falling", more2("#/cards?sort=dn&min=5", "All drops")) + rail(movers(-1)) +
     promo() + head("Market map", more2("#/market", "Full market")) + heat(grp("By set").concat(grp("By domain"), grp("By rarity"))) +
@@ -245,9 +245,13 @@ function overview() {
     (box.length ? head("Booster boxes", more2("#/sealed", "All sealed")) + rail(box.map(function (c) { return tile(c, null, esc(c.s)); })) : "") +
     '<div class="two">' + nudge("This week’s recap", "The week’s biggest moves, with a picture to share.", "recap/") + nudge("Your watchlist", "Star cards and set a target price.", "#/watchlist") + "</div>" + '<p class="meta">Rising and falling cards were worth $5 or more at the start of the range.</p>';
 }
+function rb200() {
+  var l = grp("RB 200"); if (!l.length) return "";
+  return head("RB 200") + '<p class="meta">The 200 most expensive cards when each year began. The list is never changed, so you can see how that year’s top cards held up.</p><div class="ways">' + l.map(function (f) { var x = Core.change(levels(f, "equal"), 0), v = Core.change(levels(f, "value"), 0); return '<a class="way" href="' + fundHref(f) + '"><b>' + esc(f.name) + (x.pct == null ? ' <span class="tag">New</span>' : "") + "</b><span>" + (x.pct == null ? "Starts from " + day(f.start, true) + " prices. Its chart begins with the next price update." : "Typical card " + pct(x.pct) + "<br>One of every card " + pct(v.pct) + "<br>Since " + day(f.start, true)) + "</span></a>"; }).join("") + "</div>";
+}
 function marketPage() {
   var groups = ["By set", "By domain", "By champion", "By rarity", "By version", "By price"];
-  return '<h1 class="title">Market</h1><p class="meta">How every part of Riftbound moved ' + rangeText().replace(/^past/, "over the past") + ". Tap any tile for its chart and cards.</p>" + seg() + '<div class="card hero">' + breadth() + "</div>" + '<div class="ways">' + ["market", "top50"].map(function (k) { var f = FBY[k], x = Core.change(levels(f), from); return '<a class="way" href="' + fundHref(f) + '"><b>' + esc(f.name) + " " + pct(x.pct) + "</b><span>" + esc(f.d) + "</span></a>"; }).join("") + '<a class="way" href="' + ROOT + '#/sealed"><b>Sealed products</b><span>Booster boxes, decks and bundles, with price history</span></a><a class="way" href="' + ROOT + '#/my"><b>Your own index</b><span>Chart your collection, a deck or any cards</span></a></div>' +
+  return '<h1 class="title">Market</h1><p class="meta">How every part of Riftbound moved ' + rangeText().replace(/^past/, "over the past") + ". Tap any tile for its chart and cards.</p>" + seg() + '<div class="card hero">' + breadth() + "</div>" + '<div class="ways">' + ["market", "top50"].map(function (k) { var f = FBY[k], x = Core.change(levels(f), from); return '<a class="way" href="' + fundHref(f) + '"><b>' + esc(f.name) + " " + pct(x.pct) + "</b><span>" + esc(f.d) + "</span></a>"; }).join("") + '<a class="way" href="' + ROOT + '#/sealed"><b>Sealed products</b><span>Booster boxes, decks and bundles, with price history</span></a><a class="way" href="' + ROOT + '#/my"><b>Your own index</b><span>Chart your collection, a deck or any cards</span></a></div>' + rb200() +
     groups.map(function (g) { return head({ "By champion": "Champions", "By set": "Sets", "By domain": "Domains", "By rarity": "Rarities", "By version": "Special versions", "By price": "Price bands" }[g]) + heat(grp(g)); }).join("") + weightSeg() + RULES;
 }
 function sealedPage() {
@@ -260,13 +264,17 @@ function fundPage(f) {
   if (!f) return missing();
   var s = levels(f), held = heldNow(f), ch = Core.change(s, from), q = Core.stats(s, from), eq = st.weight === "equal", sum = held.reduce(function (a, c) { return a + c.p; }, 0), bench = f.id !== "market";
   var h = '<a class="back" href="' + ROOT + '#/market">‹ Market</a><h1 class="title">' + esc(f.name) + '</h1><p class="meta">' + esc(f.d) + "</p>";
+  if (f.start && ch.pct == null) return h + '<section class="card hero"><div class="big">Starts ' + day(f.start, true) + '</div><p class="unit">These 200 cards are now locked in. The chart begins with the next daily price update.</p></section><dl class="stats card">' + stat("Cards held", held.length) + stat("Cost of one of each", short(sum)) + stat("Cheapest card to make it", money(Math.min.apply(null, held.map(function (c) { return c.f[DATES.indexOf(f.start)]; })))) + "</dl>" + holdings() + RULES;
   if (ch.pct == null) return h + seg() + '<div class="card empty">Not enough priced cards match this fund. It needs at least 3 worth $1 or more.</div>';
   h += '<section class="card hero"><div class="big pc">' + pct(ch.pct) + '</div><div class="meta">' + (ch.partial ? "since " + day(DATES[ch.at], true) : rangeText()) + "</div>" + hundred(ch) + (bench ? legend([f.name, "Total Market"]) : "") +
     chart("c0", [{ name: f.name, s: s }].concat(bench ? [{ name: "Total Market", s: levels(FBY.market) }] : []), "pct") + seg() + "</section>" + weightSeg() +
-    '<dl class="stats card">' + stat("Cards held", held.length) + stat("One copy of each", short(sum)) + stat("Highest point", pct((q.high / s[ch.at] - 1) * 100)) + stat("Lowest point", pct((q.low / s[ch.at] - 1) * 100)) + stat("Biggest drop from a peak", pct(q.drawdown)) + stat("Started", day(DATES[Core.change(s, 0).at], true)) + "</dl>" + monthly(s, "$100 became");
-  held.sort(function (a, b) { return b.p - a.p; });
-  h += "<h2>Holdings</h2><div class=\"card\">" + held.slice(0, st.shown).map(function (c) { return cardRow(c, eq ? "" : (c.p / sum * 100).toFixed(1) + "% of fund"); }).join("") + "</div>" + moreBtn(held.length);
+    '<dl class="stats card">' + stat("Cards held", held.length) + stat("Cost of one of each", short(sum)) + stat("Highest point", pct((q.high / s[ch.at] - 1) * 100)) + stat("Lowest point", pct((q.low / s[ch.at] - 1) * 100)) + stat("Biggest drop from a peak", pct(q.drawdown)) + stat("Started", day(DATES[Core.change(s, 0).at], true)) + (f.start ? stat("Since it started", pct(Core.change(s, 0).pct)) : "") + "</dl>" + monthly(s, "$100 became");
+  h += holdings();
   return h + nudge("Want a different mix?", "Build your own index from any cards, champions or sets.", "#/my") + RULES;
+  function holdings() {
+    held = held.slice().sort(function (a, b) { return b.p - a.p; });
+    return "<h2>Holdings</h2><div class=\"card\">" + held.slice(0, st.shown).map(function (c) { return cardRow(c, eq ? "" : (c.p / sum * 100).toFixed(1) + "% of fund"); }).join("") + "</div>" + moreBtn(held.length);
+  }
 }
 function moreBtn(n) { return n > st.shown ? '<button class="more" id="more">Show more (' + (n - st.shown).toLocaleString("en-US") + " left)</button>" : ""; }
 function rel(c) { var i = Core.change(c.h, 0).at; return c.rel && DATES[i] < c.rel ? c.rel : ""; }
@@ -394,11 +402,11 @@ function indexPage(f, rec) {
     var mineP = Core.change(s, a).pct, gap = mineP == null || Core.change(bs, a).pct == null ? null : mineP - Core.change(bs, a).pct;
     var word = gap == null ? "" : Math.abs(gap) < 0.05 ? "Level with " + b.name : (gap > 0 ? "Beating " : "Behind ") + b.name + " by " + Math.abs(gap).toFixed(1) + " points";
     h += '<section class="card hero"><div class="big' + (f.list ? "" : " pc") + '">' + (f.list ? money(value) + " " : "") + pct(ch.pct) + '</div><div class="meta">' + (ch.partial ? "since " + day(DATES[ch.at], true) : rangeText()) + "</div>" + hundred(ch) + (word ? '<p class="verdict">' + esc(word) + "</p>" : "") +
-      '<label class="vsl">Compare with <select id="bench">' + [FBY.market, FBY.top50].concat(FUNDS.filter(function (x) { return x.g === "By set" || x.g === "By rarity"; })).filter(Boolean).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x === b ? " selected" : "") + ">" + esc(x.name) + "</option>"; }).join("") +
+      '<label class="vsl">Compare with <select id="bench">' + [FBY.market, FBY.top50].concat(grp("RB 200").filter(function (x) { return Core.change(levels(x), 0).pct != null; }), FUNDS.filter(function (x) { return x.g === "By set" || x.g === "By rarity"; })).filter(Boolean).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x === b ? " selected" : "") + ">" + esc(x.name) + "</option>"; }).join("") +
       Indexes.all().map(function (r) { var g = customFund(r.q); return g.id === f.id ? "" : '<option value="my:' + r.id + '"' + (g.id === b.id ? " selected" : "") + ">" + esc(g.name) + " (yours)</option>"; }).join("") + "</select></label>" +
       legend([f.name, b.name]) + chart("c0", [{ name: f.name, s: s }, { name: b.name, s: bs }], "pct") + seg() + "</section>" + (f.list ? ownSeg() : weightSeg());
     var q = Core.stats(s, from), n = f.list ? f.qty.reduce(function (x, y) { return x + y; }, 0) : 0, paid = rec && rec.paid > 0 && f.list ? rec.paid : 0;
-    h += '<dl class="stats card">' + stat("Cards", held.length + (many ? " (" + n + " copies)" : "")) + stat(f.list ? "Value today" : "One copy of each", money(value)) + (paid ? stat("You paid", money(paid)) + stat(value >= paid ? "Profit" : "Loss", money(Math.abs(value - paid)) + " " + pct((value / paid - 1) * 100)) : "") +
+    h += '<dl class="stats card">' + stat("Cards", held.length + (many ? " (" + n + " copies)" : "")) + stat(f.list ? "Value today" : "Cost of one of each", money(value)) + (paid ? stat("You paid", money(paid)) + stat(value >= paid ? "Profit" : "Loss", money(Math.abs(value - paid)) + " " + pct((value / paid - 1) * 100)) : "") +
       stat("Highest point", pct((q.high / s[ch.at] - 1) * 100)) + stat("Lowest point", pct((q.low / s[ch.at] - 1) * 100)) + stat("Biggest drop from a peak", pct(q.drawdown)) + "</dl>";
   }
   if (rec) h += shareBox(rec, many); else if (!mineAlready) h += nudge("Make one of your own", "Chart your collection, a deck or your favorite champion. It’s free.", "#/my");
@@ -584,6 +592,7 @@ function route(keep) {
   if (v === "new" || v === "build") builderParts();
   document.querySelectorAll("nav a").forEach(function (b) { if (b.dataset.t === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   drawAll(); window.scrollTo(0, keep ? y : 0); st.view = v;
+  if (!keep && qs === "how" && $("#how")) { $("#how").open = true; $("#how").scrollIntoView(); }
 }
 function go(url) { history.replaceState({ y: window.scrollY }, ""); history.pushState({}, "", url); route(); }
 document.addEventListener("click", function (e) {
@@ -647,7 +656,7 @@ Promise.all([get(ROOT + "data/latest.json"), get(ROOT + "data/series.json")]).th
   UPDATED = r[0].updated; DATES = d.dates; CARDS = d.cards; SETS = d.sets; SEALED = d.sealed; SOON = d.soon;
   SEALED.forEach(function (c) { BY[c.id] = c; });
   CARDS.forEach(function (c) { BY[c.id] = c; SLUG[c.slug] = c; (BASES[c.base] = BASES[c.base] || []).push(c); });
-  FUNDS = Funds.build(CARDS, SETS); FUNDS.forEach(function (f) { FBY[f.id] = f; });
+  FUNDS = Funds.build(CARDS, SETS, DATES); FUNDS.forEach(function (f) { FBY[f.id] = f; });
   var u = new Date(UPDATED);
   $("#sub").textContent = "Updated " + u.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + ", " + u.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + ".";
   Object.assign(RB, { $: $, esc: esc, money: money, pct: pct, day: day, buy: buy, art: art, tile: tile, thumb: thumb, pips: pips, stat: stat, head: head, go: go, route: route, nudge: nudge, flash: flash, customFund: customFund, levels: levels, worth: worth, find: find, cardHref: cardHref, seg: seg, rangeText: rangeText, st: st, ROOT: ROOT, CARDS: CARDS, BY: BY, BASES: BASES, DATES: DATES, SETS: SETS, from: function () { return from; } });

@@ -177,7 +177,7 @@ page("your-own-index/", {
 <h2>What you can track</h2><div class="ways"><a class="way" href="../#/new?title=My+collection"><b>Your collection</b><span>Add the cards you own, with quantities. See what they’re worth and how much you’re up.</span></a><a class="way" href="../#/new?title=My+deck&amp;paste=1"><b>Your deck</b><span>Paste a decklist and follow what it costs.</span></a><a class="way" href="../#/my"><b>Your champion</b><span>Every Irelia, Ahri or Teemo card on one chart.</span></a><a class="way" href="../#/new?rules=1"><b>Your own rules</b><span>Mix sets, rarities, versions, champions and prices. New cards join by themselves.</span></a></div>
 <h2>What you get</h2><p>Price history back to ${day(dates[0])} for ${cards.length.toLocaleString("en-US")} cards, updated daily. Compare your index with the whole Riftbound market, a set, or another of your indexes. See your best and worst cards, and download a picture of your chart.</p>
 <h2>Private or public</h2><p>Every index starts private and stays in your own browser. Make it public to get a link you can send to anyone. What you paid is never shared.</p>
-<h2>What the number means</h2><p>An index shows a % change, like the S&amp;P 500 does for stocks. “+27%” means $100 spread over those cards would have become $127.</p>`
+<h2>What the number means</h2><p>An index shows how a group of cards moved together, as a % change. “+27%” means $100 spread over those cards would have become $127.</p>`
 });
 const topCards = cards.slice(0, 30);
 page("", {

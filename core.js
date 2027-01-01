@@ -17,12 +17,14 @@ var Core = (function () {
      Holdings are reset on the first day of each month, and when a release grows the pool by 25%.
      o.qty: copies of each card, for "value". o.list: a hand-picked list, which starts with its first
      priced card and takes in each later one the day it gets a price.
+     o.start: the first day, for a fund that keeps the cards it began with and is never reset.
      o.startShare: wait until this share of the pool has a price before starting. */
   function fund(prices, dates, o) {
     var n = dates.length, out = new Array(n).fill(null);
     var hold = null, level = 100, poolAt = 0;
     var need = Math.max(o.list ? 1 : 3, Math.ceil((o.startShare || 0) * prices.length));
     for (var d = 0; d < n; d++) {
+      if (o.start && dates[d] < o.start) continue;
       if (hold) {
         var a = 0, b = 0;
         for (var h = 0; h < hold.length; h++) {
@@ -31,6 +33,7 @@ var Core = (function () {
         }
         out[d] = level * a / b;
       }
+      if (hold && o.start) continue;
       var pool = 0;
       for (var i = 0; i < prices.length; i++) if (prices[i][d] != null) pool++;
       if (!hold && pool < need) continue;
