@@ -1,0 +1,40 @@
+name: Publish site
+
+on:
+  push:                      # whenever the site is edited
+    branches: [main]
+  workflow_run:              # and after every price update
+    workflows: [Update prices]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish-site
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Build the site
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter   # lettering in the recap image
+          npm install --no-save --no-package-lock sharp@0.35.6
+          node build.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Publish site
+        id: deploy
+        uses: actions/deploy-pages@v4
