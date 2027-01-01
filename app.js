@@ -151,9 +151,9 @@ function rangeText() {
   if (days !== Infinity && Date.parse(DATES[from]) > Date.parse(DATES[DATES.length - 1]) - days * 864e5) return "since " + day(DATES[from], true);
   return { "1W": "past week", "1M": "past month", "3M": "past 3 months", "6M": "past 6 months", "1Y": "past year", "Max": "since " + day(DATES[0], true) }[st.range]; }
 function thumb(c) { return '<span class="thumb">' + (/^https:\/\//.test(c.img) ? '<img loading="lazy" alt="" src="' + esc(c.img) + '" onerror="this.remove()">' : "") + "</span>"; }
-function cardRow(c, extra) {
-  var ch = Core.change(c.h, from);
-  return '<div class="row"><a class="main" href="' + link(["card", c.id]) + '">' + thumb(c) + '<span class="grow"><span class="nm">' + esc(c.n) + '</span><span class="meta">' + (extra ? extra + " · " : "") + esc(c.s) + " · " + esc(c.r) + '</span></span><span class="r"><span class="price">' + money(c.p) + "</span>" + pct(ch.pct) + (ch.partial && ch.pct != null ? '<span class="meta">since ' + day(DATES[ch.at]) + "</span>" : "") + "</span></a>" + buy(c.u, "buy", "Buy", c.n) + "</div>";
+function cardRow(c, extra, given) {
+  var ch = given || Core.change(c.h, from);
+  return '<div class="row"><a class="main" href="' + link(["card", c.id]) + '">' + thumb(c) + '<span class="grow"><span class="nm">' + esc(c.n) + '</span><span class="meta">' + (extra ? extra + " · " : "") + esc(c.s) + " · " + esc(c.r) + '</span></span><span class="r"><span class="price">' + money(c.p) + "</span>" + pct(ch.pct) + (ch.partial && ch.pct != null ? '<span class="meta">since ' + day(DATES[ch.at], st.range === "Max") + "</span>" : "") + "</span></a>" + buy(c.u, "buy", "Buy", c.n) + "</div>";
 }
 function fundHref(f) { return f.custom != null ? "#/custom?" + f.custom : link(["fund", f.id]); }
 function fundRow(f) {
@@ -161,9 +161,10 @@ function fundRow(f) {
   return '<a class="row" href="' + esc(fundHref(f)) + '"><span class="grow"><span class="nm">' + esc(f.name) + '</span><span class="meta">' + heldNow(f).length + " cards" + (ch.partial && ch.pct != null ? " · since " + day(DATES[ch.at]) : "") + "</span></span>" + spark(s) + '<span class="r">' + pct(ch.pct) + "</span></a>";
 }
 function movers(dir) {
-  var a = CARDS.map(function (c) { return { c: c, x: Core.change(c.h, from) }; }).filter(function (o) { return o.x.pct != null && !o.x.partial && o.c.h[o.x.at] >= 5 && (dir > 0 ? o.x.pct > 0 : o.x.pct < 0); });
+  // over Max, measure each card from its first settled price, since few existed on day one
+  var max = st.range === "Max", a = CARDS.map(function (c) { return { c: c, x: Core.change(max ? c.f : c.h, from) }; }).filter(function (o) { return o.x.pct != null && (max || !o.x.partial) && o.c.h[o.x.at] >= 5 && (dir > 0 ? o.x.pct > 0 : o.x.pct < 0); });
   a.sort(function (p, q) { return dir * (q.x.pct - p.x.pct); });
-  return a.length ? a.slice(0, 5).map(function (o) { return cardRow(o.c); }).join("") : '<div class="empty">None in this range.</div>';
+  return a.length ? a.slice(0, 5).map(function (o) { return cardRow(o.c, "", o.x); }).join("") : '<div class="empty">None in this range.</div>';
 }
 function legend(names) { return '<div class="legend">' + names.map(function (n, k) { return '<span><i class="key' + (k ? " bench" : "") + '"></i>' + esc(n) + "</span>"; }).join("") + "</div>"; }
 function stat(l, v) { return "<div><dt>" + l + "</dt><dd>" + v + "</dd></div>"; }
@@ -178,11 +179,11 @@ var RULES = '<details><summary>How the funds work</summary><p>Each fund starts a
 /* ---------- pages ---------- */
 function overview() {
   var f = FBY.market, s = levels(f), ch = Core.change(s, from);
-  var ranked = FUNDS.filter(function (x) { return x.id !== "market" && x.g !== "By champion"; }).map(function (x) { return [x, Core.change(levels(x), from)]; }).filter(function (x) { return x[1].pct != null && !x[1].partial; }).sort(function (a, b) { return b[1].pct - a[1].pct; });
+  var ranked = FUNDS.filter(function (x) { return x.id !== "market" && x.g !== "By champion"; }).map(function (x) { return [x, Core.change(levels(x), from)]; }).filter(function (x) { return x[1].pct != null && (st.range === "Max" || !x[1].partial); }).sort(function (a, b) { return b[1].pct - a[1].pct; });
   var best = ranked.slice(0, 3), worst = ranked.slice(3).slice(-3);
-  return '<section class="card hero"><a class="lab" href="' + link(["fund", "market"]) + '">Total Market index ›</a><div class="big">' + idx(s[s.length - 1]) + " " + pct(ch.pct) + '</div><div class="meta">' + rangeText() + "</div>" + chart("c0", [{ name: f.name, s: s }], "pct") + seg() + "</section>" + weightSeg() +
+  return '<section class="card hero"><a class="lab" href="' + link(["fund", "market"]) + '">Total Market index ›</a><div class="big">' + idx(s[s.length - 1]) + " " + pct(ch.pct) + '</div><div class="meta">' + (ch.partial ? "since " + day(DATES[ch.at], true) : rangeText()) + "</div>" + chart("c0", [{ name: f.name, s: s }], "pct") + seg() + "</section>" + weightSeg() +
     "<h2>Strongest funds</h2><div class=\"card\">" + best.map(function (x) { return fundRow(x[0]); }).join("") + "</div>" + (worst.length ? "<h2>Weakest funds</h2><div class=\"card\">" + worst.map(function (x) { return fundRow(x[0]); }).join("") + "</div>" : "") +
-    '<h2>Top gainers</h2><div class="card">' + movers(1) + '</div><h2>Top losers</h2><div class="card">' + movers(-1) + '</div><p class="meta">Gainers and losers were worth $5 or more at the start of the range.</p>';
+    '<h2>Top gainers</h2><div class="card">' + movers(1) + '</div><h2>Top losers</h2><div class="card">' + movers(-1) + '</div><p class="meta">Gainers and losers were worth $5 or more at the start of the range.' + (st.range === "Max" ? " Max counts from a week after each card’s release." : "") + "</p>";
 }
 function saved() { try { return JSON.parse(localStorage.getItem("funds") || "[]"); } catch (e) { return []; } }
 function fundsPage() {
