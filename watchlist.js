@@ -1,7 +1,8 @@
-/* Watchlist storage. Works on one device without an account; signing in keeps it in Firebase. */
+/* Watchlist storage. Works on one device without an account; signing in with Google or Discord keeps it in Supabase. */
 var Watch = (function () {
-  var MAX = 300, V = "https://www.gstatic.com/firebasejs/13.5.1/";
-  var cards = {}, user = null, state = FIREBASE ? "loading" : "off", fb = null, listeners = [], queue = Promise.resolve();
+  var MAX = 300, LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js",
+    LIB_HASH = "sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p";
+  var cards = {}, user = null, state = SUPABASE ? "loading" : "off", sb = null, listeners = [], queue = Promise.resolve(), note = "";
 
   function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function write(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } }
@@ -14,21 +15,22 @@ var Watch = (function () {
   function keep() { write("watchlist", cards); }
   cards = clean(read("watchlist"));
 
-  function ref() { return fb.store.doc(fb.db, "watchlists", user.uid); }
+  function ok(r) { if (r.error) throw r.error; return r.data; }
   function push() { // writes go out one at a time, always with the newest list
     if (!user) return Promise.resolve();
-    queue = queue.catch(function () {}).then(function () { if (user) return fb.store.setDoc(ref(), { cards: cards }); });
+    queue = queue.catch(function () {}).then(function () { if (user) return sb.from("watchlists").upsert({ user_id: user.id, cards: cards }).then(ok); });
     return queue.then(function () { if (state === "error") { state = "in"; tell(); } }, function () { state = "error"; tell(); });
   }
   function signedIn(u) {
+    if (user && user.id === u.id) { user = u; return; } // just a refreshed session
     user = u; state = "in"; tell();
-    return fb.store.getDoc(ref()).then(function (d) {
+    sb.from("watchlists").select("cards").eq("user_id", u.id).maybeSingle().then(ok).then(function (d) {
       if (user !== u) return;
-      var cloud = clean(d.exists() ? d.data().cards : {});
-      if (read("watchlist-user") === u.uid) cards = cloud;      // known device: the account is the truth
-      else { // first sign-in here: combine both lists, keeping the earlier saved price
-        var both = Object.assign({}, cards, cloud), grew = Object.keys(both).length > Object.keys(cloud).length;
-        cards = clean(both); write("watchlist-user", u.uid);
+      var cloud = clean(d && d.cards);
+      if (read("watchlist-user") === u.id) cards = cloud;       // known device: the account is the truth
+      else { // first sign-in here: combine both lists, keeping the account's saved prices
+        var both = clean(Object.assign({}, cards, cloud)), grew = Object.keys(both).length > Object.keys(cloud).length;
+        cards = both; write("watchlist-user", u.id);
         if (grew) push();
       }
       keep(); tell();
@@ -39,41 +41,40 @@ var Watch = (function () {
     user = null; state = "out"; tell();
   }
   function start() {
-    if (!FIREBASE) return;
-    Promise.all([import(V + "firebase-app.js"), import(V + "firebase-auth.js"), import(V + "firebase-firestore-lite.js")]).then(function (m) {
-      var app = m[0].initializeApp(FIREBASE);
-      fb = { auth: m[1], a: m[1].getAuth(app), store: m[2], db: m[2].getFirestore(app) };
-      m[1].onAuthStateChanged(fb.a, function (u) { if (u) signedIn(u); else signedOut(); });
-    }).catch(function () { state = "down"; tell(); });
+    if (!SUPABASE) return;
+    var back = new URLSearchParams(location.search), failed = back.get("error");
+    if (failed) { // came back from Google or Discord without signing in
+      note = failed === "access_denied" ? "Sign-in was cancelled." : "Sign-in didn’t work. Please try again.";
+      history.replaceState(history.state, "", location.pathname + location.hash);
+    }
+    var s = document.createElement("script"); s.src = LIB; s.integrity = LIB_HASH; s.crossOrigin = "anonymous";
+    s.onerror = function () { state = "down"; tell(); };
+    s.onload = function () {
+      sb = supabase.createClient(SUPABASE.url, SUPABASE.key, { auth: { flowType: "pkce" } });
+      sb.auth.onAuthStateChange(function (event, session) { // leave the library's lock before calling it again
+        setTimeout(function () { if (session) signedIn(session.user); else signedOut(); }, 0);
+      });
+    };
+    document.head.appendChild(s);
   }
-
-  var WORDS = {
-    "auth/invalid-credential": "That email and password don’t match.", "auth/wrong-password": "That email and password don’t match.", "auth/user-not-found": "That email and password don’t match.",
-    "auth/email-already-in-use": "That email already has an account. Try signing in.", "auth/weak-password": "Use at least 6 characters for the password.",
-    "auth/invalid-email": "That doesn’t look like an email address.", "auth/too-many-requests": "Too many tries. Wait a few minutes and try again.",
-    "auth/popup-blocked": "Your browser blocked the Google window. Allow pop-ups and try again.", "auth/network-request-failed": "Couldn’t connect. Check your internet and try again.",
-    "auth/requires-recent-login": "For safety, sign out, sign back in, and then delete your account."
-  };
-  function say(p) { return p.catch(function (e) { if (/popup-closed|cancelled-popup/.test(e.code)) return; throw new Error(WORDS[e.code] || "That didn’t work. Please try again."); }); }
+  function say(p) { return p.then(ok).catch(function () { throw new Error("That didn’t work. Please try again."); }); }
 
   return {
     start: start, onchange: function (f) { listeners.push(f); },
     has: function (id) { return !!cards[id]; }, all: function () { return cards; }, count: function () { return Object.keys(cards).length; },
-    state: function () { return state; }, email: function () { return user && user.email; },
+    state: function () { return state; }, note: function () { return note; },
+    name: function () { if (!user) return ""; var m = user.user_metadata || {}; return user.email || m.full_name || m.name || "your account"; },
     toggle: function (id, price, date) {
       if (cards[id]) delete cards[id];
       else { if (Object.keys(cards).length >= MAX) return false; cards[id] = { t: date, p: price }; }
       keep(); push(); tell(); return true;
     },
-    google: function () { return say(fb.auth.signInWithPopup(fb.a, new fb.auth.GoogleAuthProvider())); },
-    signIn: function (e, p) { return say(fb.auth.signInWithEmailAndPassword(fb.a, e, p)); },
-    signUp: function (e, p) { return say(fb.auth.createUserWithEmailAndPassword(fb.a, e, p)); },
-    reset: function (e) { return say(fb.auth.sendPasswordResetEmail(fb.a, e)); },
-    signOut: function () { return say(queue.catch(function () {}).then(function () { return fb.auth.signOut(fb.a); })); },
-    remove: function () { // the list goes first, while this person may still touch it
-      var u = user, old = cards;
-      if (Date.now() - Date.parse(u.metadata.lastSignInTime) > 4 * 60e3) return Promise.reject(new Error(WORDS["auth/requires-recent-login"]));
-      return say(queue.catch(function () {}).then(function () { return fb.store.deleteDoc(ref()); }).then(function () { return fb.auth.deleteUser(u); }).catch(function (e) { cards = old; push(); throw e; }));
+    signIn: function (provider, home) { // leaves the page, then comes back to `home`
+      return say(sb.auth.signInWithOAuth({ provider: provider, options: { redirectTo: location.origin + home } }));
+    },
+    signOut: function () { return say(queue.catch(function () {}).then(function () { return sb.auth.signOut({ scope: "local" }); })); },
+    remove: function () {
+      return say(queue.catch(function () {}).then(function () { return sb.rpc("delete_my_account"); })).then(function () { return sb.auth.signOut({ scope: "local" }); }).then(signedOut);
     }
   };
 })();

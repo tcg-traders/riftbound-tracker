@@ -15,26 +15,28 @@ var Core = (function () {
      o.min / o.max / o.top choose holdings by their price ON THE REBALANCE DAY, never by
      today's price, so winners aren't picked with hindsight.
      Holdings are reset on the first day of each month, and when a release grows the pool by 25%.
+     o.qty: copies of each card, for "value". o.list: a hand-picked list, which starts with its first
+     priced card and takes in each later one the day it gets a price.
      o.startShare: wait until this share of the pool has a price before starting. */
   function fund(prices, dates, o) {
     var n = dates.length, out = new Array(n).fill(null);
     var hold = null, level = 100, poolAt = 0;
-    var need = Math.max(3, Math.ceil((o.startShare || 0) * prices.length));
+    var need = Math.max(o.list ? 1 : 3, Math.ceil((o.startShare || 0) * prices.length));
     for (var d = 0; d < n; d++) {
       if (hold) {
         var a = 0, b = 0;
         for (var h = 0; h < hold.length; h++) {
           var p = prices[hold[h][0]][d];
-          if (o.weight === "equal") { a += p / hold[h][1]; b += 1; } else { a += p; b += hold[h][1]; }
+          if (o.weight === "equal") { a += p / hold[h][1]; b += 1; } else { var q = o.qty ? o.qty[hold[h][0]] : 1; a += p * q; b += hold[h][1] * q; }
         }
         out[d] = level * a / b;
       }
       var pool = 0;
       for (var i = 0; i < prices.length; i++) if (prices[i][d] != null) pool++;
       if (!hold && pool < need) continue;
-      if (hold && dates[d].slice(0, 7) === dates[d - 1].slice(0, 7) && pool < poolAt * 1.25) continue;
+      if (hold && dates[d].slice(0, 7) === dates[d - 1].slice(0, 7) && (o.list ? pool <= poolAt : pool < poolAt * 1.25)) continue;
       var next = holdings(prices, d, o);
-      if (next.length < (hold ? 1 : 3)) continue;
+      if (next.length < (hold || o.list ? 1 : 3)) continue;
       if (hold) level = out[d]; else out[d] = level;
       hold = next; poolAt = pool;
     }

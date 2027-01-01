@@ -11,10 +11,11 @@ Price charts and index funds for Riftbound cards above Uncommon, plus every card
 | `index.html`, `style.css`, `app.js` | The website. |
 | `build.js` | Builds the published site: a page for every card and set, the weekly recap with its image, the privacy notice and the sitemap. |
 | `funds.js` | Fund definitions. |
+| `indexes.js` | Visitors' own indexes: saving them on the device, writing them into links, and reading pasted lists. |
 | `watchlist.js` | Watchlists and sign-in. |
-| `firestore.rules` | Firebase rules that keep each watchlist private to its owner. Paste into the Firebase console. |
+| `supabase.sql` | Sets up the Supabase database so each watchlist is private to its owner. Run once in its SQL editor. |
 | `core.js` | The index-fund maths. |
-| `config.js` | Your TCGplayer affiliate link and the Firebase settings for sign-in. |
+| `config.js` | Your TCGplayer affiliate link and the Supabase settings for sign-in. |
 | `.github/workflows/update.yml` | "Update prices": runs `update.py` daily at 21:30 UTC and saves the prices here. |
 | `.github/workflows/publish.yml` | "Publish site": runs `build.js` and publishes, after every price update and every edit. |
 
@@ -23,7 +24,11 @@ To refresh by hand: **Actions**, **Update prices**, **Run workflow**.
 
 ## Index funds
 
-Each fund starts at 100. Holdings reset on the first day of each month, and when a release grows the pool of cards by 25%. Cards qualify by their price on that day, with a $1 minimum, starting a week after their set's release. "Same $ in each card" weights every card equally; "One copy of each" follows the total cost of the group.
+Each fund shows a % change: $100 put in at the start of the period becomes $100 plus that %. Holdings reset on the first day of each month, and when a release grows the pool of cards by 25%. Cards qualify by their price on that day, with a $1 minimum, starting a week after their set's release. "Same $ in each card" weights every card equally; "One copy of each" follows the total cost of the group.
+
+## Visitors' own indexes
+
+An index is a short query string: either rules (`champion=Irelia`) or a packed card list (`c=`). Private ones are saved in the visitor's browser. Public ones are links that hold the name and cards, so nothing is stored on a server and a sent link can't be recalled.
 
 ## Weekly recap
 

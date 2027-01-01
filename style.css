@@ -90,3 +90,17 @@ textarea{width:100%;font:inherit;font-size:14px;color:var(--tx);background:var(-
 footer a{color:inherit}
 .cta,.starbig{white-space:nowrap}
 .acts{align-items:center}form .acts .cta{margin-top:0}
+.unit{font-size:14px;margin:6px 0 0}.verdict{font-weight:650;margin:8px 0 0}
+.promo{margin:16px 0;padding:16px 14px;border-radius:14px;border:1.5px solid var(--ac);background:var(--soft)}.promo h2{margin:0;font-size:19px}.promo .card{margin:12px 0}.promo .cta{margin:0}
+.nudge{display:flex;align-items:center;gap:12px;margin:14px 0;padding:13px 14px;border:1px solid var(--ac);border-radius:12px;background:var(--soft);color:var(--tx);text-decoration:none}.nudge b,.nudge .grow span{display:block}.nudge .grow span{color:var(--mu);font-size:13.5px}
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0}
+.way{display:block;text-align:left;padding:14px;border:1px solid var(--ln);border-radius:12px;background:var(--panel);color:var(--tx);font:inherit;text-decoration:none;cursor:pointer}.way b{display:block;color:var(--ac)}.way span{display:block;color:var(--mu);font-size:13.5px;margin-top:3px}.way:hover,.nudge:hover{border-color:var(--tx)}
+.tag{display:inline-block;border:1px solid var(--ln);border-radius:999px;padding:1px 9px;margin-right:4px;color:var(--tx);font-weight:600}
+.wrapacts{flex-wrap:wrap;margin:8px 0}.wrapacts .cta,.wrapacts .starbig,.head a.starbig{margin-top:0;text-decoration:none}.head a.starbig{margin-top:10px}
+.vsl{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;color:var(--mu);white-space:nowrap}.vsl select{min-height:40px;padding:6px 10px}
+.qty{display:flex;align-items:center;gap:4px;flex:none}.qty b{min-width:24px;text-align:center;font-variant-numeric:tabular-nums}.qty button{width:40px;height:40px;border:1px solid var(--ln);border-radius:10px;background:var(--panel);color:var(--tx);font:inherit;font-size:19px;cursor:pointer}
+button.buy{background:var(--panel);font-family:inherit;cursor:pointer;min-height:40px}
+.scroll{max-height:380px;overflow-y:auto}.scroll.tall{max-height:520px}
+.savebar{position:sticky;bottom:calc(58px + env(safe-area-inset-bottom));z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px -4px 0;padding:10px 12px;border:1px solid var(--ln);border-radius:12px;background:var(--panel);box-shadow:0 2px 14px rgba(0,0,0,.18)}.savebar .cta{margin:0}.savebar b{color:var(--tx)}
+#share h2{margin:0}#share input[readonly]{font-size:13px;margin-top:8px}.danger{color:var(--dn)}
+.big>.chg:first-child{font-size:28px;margin-left:0}

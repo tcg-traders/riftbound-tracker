@@ -45,7 +45,7 @@ var Funds = (function () {
     return out;
   }
   function levels(f, dates, weight) {
-    return C.fund(f.cards.map(function (c) { return c.f; }), dates, { weight: weight, min: f.min, max: f.max, top: f.top, startShare: f.startShare });
+    return C.fund(f.cards.map(function (c) { return c.f; }), dates, { weight: weight, min: f.min, max: f.max, top: f.top, startShare: f.startShare, list: f.list, qty: f.qty });
   }
   return { slugify: slugify, slug: slug, prepare: prepare, build: build, levels: levels };
 })();

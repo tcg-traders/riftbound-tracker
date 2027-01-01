@@ -1,7 +1,7 @@
 /* Builds the published site in _site/: the app, one page per card and set, the weekly recaps, and a sitemap.
    Run by the daily job after update.py. Needs the "sharp" package for recap images. */
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
-const Core = require("./core.js"), Funds = require("./funds.js"), { AFFILIATE_PREFIX, IMPACT_TAG } = require("./config.js");
+const Core = require("./core.js"), Funds = require("./funds.js"), { AFFILIATE_PREFIX, IMPACT_TAG, SUPABASE } = require("./config.js");
 const OUT = "_site", NAME = "Riftbound Price Tracker", RECAPS_FROM = "2026-12-04"; // recaps cover each week ending Friday
 const [owner, repo] = (process.env.GITHUB_REPOSITORY || "tcg-traders/riftbound-tracker").split("/");
 const SITE = process.env.SITE_URL || `https://${owner.toLowerCase()}.github.io/${repo}/`; // set SITE_URL when you move to your own domain
@@ -22,7 +22,7 @@ const AD = AFFILIATE_PREFIX || IMPACT_TAG, DISCLOSURE = AD ? '<div class="banner
 
 /* ---------- page shell ---------- */
 const shell = fs.readFileSync("index.html", "utf8");
-const ASSETS = ["style.css", "config.js", "core.js", "funds.js", "watchlist.js", "app.js"];
+const ASSETS = ["style.css", "config.js", "core.js", "funds.js", "indexes.js", "watchlist.js", "app.js"];
 const V = crypto.createHash("sha1").update(ASSETS.map(f => fs.readFileSync(f)).join()).digest("hex").slice(0, 8);
 const urls = [];
 function write(p, text) { const f = path.join(OUT, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); }
@@ -32,7 +32,7 @@ function page(p, o) { // p: "" or "card/x/"; o: title, desc, main, after, image,
 <link rel="canonical" href="${esc(url)}">
 <meta property="og:title" content="${esc(o.title || NAME)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:type" content="website">${o.image ? `<meta property="og:image" content="${esc(o.image)}"><meta name="twitter:card" content="${o.wide ? "summary_large_image" : "summary"}">` : ""}
 `;
-  const foot = [...sets.map(s => `<a href="${up}set/${Funds.slugify(s)}/">${esc(s)}</a>`), `<a href="${up}recap/">Weekly recap</a>`, `<a href="${up}privacy/">Privacy</a>`].join(" · ");
+  const foot = [...sets.map(s => `<a href="${up}set/${Funds.slugify(s)}/">${esc(s)}</a>`), `<a href="${up}your-own-index/">Build your own index</a>`, `<a href="${up}recap/">Weekly recap</a>`, `<a href="${up}privacy/">Privacy</a>`].join(" · ");
   let h = shell.replace("<!--head-->", () => head).replace(/<title>.*?<\/title>/, () => `<title>${esc(title)}</title>`)
     .replace(/<main id="app">.*?<\/main>/s, () => `<main id="app">${o.main}</main>${o.after || ""}`).replace("<!--links-->", () => foot).replace('<div id="ad"></div>', () => `<div id="ad">${DISCLOSURE}</div>`)
     .replace('class="brand" href="./"', `class="brand" href="${up}"`).replace(/href="#\//g, `href="${up}#/`);
@@ -128,6 +128,7 @@ async function recaps() {
 <img class="shot" src="${up}${p}recap.png" width="1200" height="1350" alt="Riftbound market recap for the week ending ${day(r.date)}">
 <a class="more" href="${up}${p}recap.png" download="riftbound-recap-${r.date}.png">Download the image</a>
 ${list("Biggest gainers", r.up)}${list("Biggest drops", r.down)}${r.sets.length ? `<h2>Sets this week</h2><table><tbody>${r.sets.map(e => `<tr><td><a href="UP/set/${Funds.slugify(e[0])}/">${esc(e[0])}</a></td><td>${chg(e[1])}</td></tr>`).join("")}</tbody></table>` : ""}
+<a class="nudge" href="UP/#/my"><span class="grow"><b>How did your cards do?</b><span>Build your own index and see your collection on one chart.</span></span><span aria-hidden="true">›</span></a>
 <p class="meta">Gainers and drops were worth $10 or more a week earlier. Fund changes put the same dollars in each card.</p>
 <details><summary>Share this recap</summary><label>For Reddit or Discord<textarea readonly id="long">${esc(cap.long)}</textarea></label><button class="more" data-copy="long">Copy</button><label>For X<textarea readonly id="short">${esc(cap.short)}</textarea></label><button class="more" data-copy="short">Copy</button></details>`.replaceAll("UP/", up);
     const after = `<script>document.addEventListener("click",function(e){var i=e.target.dataset&&e.target.dataset.copy;if(!i)return;var t=document.getElementById(i);t.select();navigator.clipboard.writeText(t.value).then(function(){e.target.textContent="Copied"},function(){document.execCommand("copy");e.target.textContent="Copied"})})</script>`;
@@ -143,19 +144,31 @@ ${list("Biggest gainers", r.up)}${list("Biggest drops", r.down)}${r.sets.length 
 page("privacy/", {
   title: "Privacy", desc: "What this site stores and how to delete it.", app: false, main: `<h1 class="title">Privacy</h1>
 <p>You can use every chart without an account.</p>
-<h2>Without an account</h2><p>Your watchlist and saved funds stay in your own browser. They aren’t sent to us. Clearing your browser data removes them.</p>
-<h2>With an account</h2><p>If you sign in, we store your email address, sign-in details and watchlist (the cards, the day you added each one, and its price that day). We use them only to sign you in and show your list on your devices. We don’t sell them or use them for ads, and we don’t send marketing email.</p>
-<p>Accounts run on Google Firebase, which stores this data and keeps sign-in records such as IP addresses. We never see your password. Signing in with Google also shares your name and profile picture with Firebase. See <a href="https://firebase.google.com/support/privacy">Firebase’s privacy information</a>.</p>
-<h2>Deleting your data</h2><p>Open <a href="../#/watchlist">Watchlist</a> while signed in and choose <b>Delete my account</b>. Your account and saved list are deleted right away. Firebase may keep backups and logs for a limited time.</p>
+<h2>Without an account</h2><p>Your watchlist and the indexes you build stay in your own browser. They aren’t sent to us. Clearing your browser data removes them.</p>
+<h2>Public indexes</h2><p>If you make an index public, its name and cards are written into the link itself. Anyone you give the link to can see them. How many copies you own is included only if you choose that, and what you paid never is. We don’t keep a copy, so we can’t take back a link you’ve sent.</p>
+${SUPABASE ? `<h2>With an account</h2><p>You can sign in with Google or Discord. They send us your email address, name, profile picture and account ID. We store those and your watchlist (the cards, the day you added each one, and its price that day). We use them only to sign you in and show your list on your devices. We don’t sell them or use them for ads, and we don’t send marketing email.</p>
+<p>We never see your Google or Discord password, and we can’t read your messages, servers or files. Accounts run on Supabase, which stores this data and keeps sign-in records such as IP addresses. See <a href="https://supabase.com/privacy">Supabase’s privacy policy</a>.</p>
+<h2>Deleting your data</h2><p>Open <a href="../#/watchlist">Watchlist</a> while signed in and choose <b>Delete my account</b>. Your account and saved list are deleted right away. Supabase may keep backups and logs for a limited time. You can also remove this site’s access in your Google or Discord settings.</p>` : ""}
 <h2>Other services</h2><p>The site is hosted by GitHub Pages, and card pictures load from TCGplayer, so both receive your IP address. </p>
 <p>Links to TCGplayer may be affiliate links, run by a company called Impact. Every page loads a script from Impact that records visits and clicks on those links, and it may use cookies or similar technology. This lets TCGplayer credit this site for purchases. Ad and tracker blockers can block the script, and the site still works without it.</p>
-<h2>Children</h2><p>Accounts are for people 13 and older.</p>
+${SUPABASE ? "<h2>Children</h2><p>Accounts are for people 13 and older.</p>" : ""}
 <h2>Questions</h2><p>Open an issue on <a href="https://github.com/${esc(owner)}/${esc(repo)}/issues">GitHub</a>. Issues are public, so don’t include private details.</p><p class="meta">Last updated December 31, 2026.</p>`
+});
+/* ---------- a page search engines can find for the index builder ---------- */
+page("your-own-index/", {
+  title: "Track your Riftbound collection with your own index", app: false,
+  desc: "Free Riftbound collection tracker. Turn the cards you own, a deck or a champion into one price chart. Keep it private or share it. No account needed.",
+  main: `<h1 class="title">Chart your Riftbound collection like a stock</h1>
+<p>Turn any cards into your own index: one chart that shows how they have moved together. It’s free and you don’t need an account.</p><a class="cta" href="../#/new">Build my index</a>
+<h2>What you can track</h2><div class="ways"><a class="way" href="../#/new?title=My+collection"><b>Your collection</b><span>Add the cards you own, with quantities. See what they’re worth and how much you’re up.</span></a><a class="way" href="../#/new?title=My+deck&amp;paste=1"><b>Your deck</b><span>Paste a decklist and follow what it costs.</span></a><a class="way" href="../#/my"><b>Your champion</b><span>Every Irelia, Ahri or Teemo card on one chart.</span></a><a class="way" href="../#/new?rules=1"><b>Your own rules</b><span>Mix sets, rarities, versions, champions and prices. New cards join by themselves.</span></a></div>
+<h2>What you get</h2><p>Price history back to ${day(dates[0])} for ${cards.length.toLocaleString("en-US")} cards, updated daily. Compare your index with the whole Riftbound market, a set, or another of your indexes. See your best and worst cards, and download a picture of your chart.</p>
+<h2>Private or public</h2><p>Every index starts private and stays in your own browser. Make it public to get a link you can send to anyone. What you paid is never shared.</p>
+<h2>What the number means</h2><p>An index shows a % change, like the S&amp;P 500 does for stocks. “+27%” means $100 spread over those cards would have become $127.</p>`
 });
 const topCards = cards.slice(0, 30);
 page("", {
-  desc: `Daily prices, price history charts and index funds for ${cards.length.toLocaleString("en-US")} Riftbound cards.`,
-  main: `<h1 class="title">Riftbound card prices and index funds</h1><p>Daily price charts for ${cards.length.toLocaleString("en-US")} Riftbound cards, updated ${day(today)}.</p><h2>Most valuable cards</h2>${links(topCards, "", true)}`
+  desc: `Daily prices, price history charts and index funds for ${cards.length.toLocaleString("en-US")} Riftbound cards. Build your own index to track your collection.`,
+  main: `<h1 class="title">Riftbound card prices and index funds</h1><p>Daily price charts for ${cards.length.toLocaleString("en-US")} Riftbound cards, updated ${day(today)}.</p><p><a href="your-own-index/">Build your own index</a> to track your collection, a deck or every card of one champion.</p><h2>Most valuable cards</h2>${links(topCards, "", true)}`
 });
 // Any other address: the app works out what was meant, for example a card whose name has changed.
 page("404.html", { title: "Page not found", hidden: true, up: new URL(SITE).pathname, main: '<div class="empty">Loading…</div>' });

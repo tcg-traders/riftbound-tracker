@@ -10,8 +10,10 @@ var AFFILIATE_PREFIX = "";
    Keep this true while that tag is there, so the disclosure always shows. */
 var IMPACT_TAG = true;
 
-/* Logins. Paste the firebaseConfig values from the Firebase console here to turn sign-in on.
-   These values are meant to be public; firestore.rules is what protects people's data.
-   While this is null, watchlists are saved only on each visitor's own device. */
-var FIREBASE = null;
-if (typeof module !== "undefined") module.exports = { AFFILIATE_PREFIX: AFFILIATE_PREFIX, IMPACT_TAG: IMPACT_TAG, FIREBASE: FIREBASE };
+/* Logins with Google and Discord, run by Supabase. To turn them on, replace null with your project's
+   address and its publishable key, for example:
+     { url: "https://abcdefgh.supabase.co", key: "sb_publishable_..." }
+   Both are meant to be public; the rules in supabase.sql protect people's data.
+   NEVER put a secret or service_role key here. While this is null, watchlists stay on each visitor's device. */
+var SUPABASE = null;
+if (typeof module !== "undefined") module.exports = { AFFILIATE_PREFIX: AFFILIATE_PREFIX, IMPACT_TAG: IMPACT_TAG, SUPABASE: SUPABASE };
