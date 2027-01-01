@@ -68,7 +68,7 @@ fieldset{border:0;padding:0;margin:14px 0}fieldset legend{font-weight:600;font-s
 .skel{height:64px;margin:8px 0;border-radius:12px;background:linear-gradient(90deg,var(--soft),var(--panel),var(--soft));background-size:200% 100%;animation:sh 1.4s linear infinite}
 @keyframes sh{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.skel{animation:none}}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;z-index:2;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
 nav .in{display:flex;max-width:720px;margin:0 auto}
 nav a{text-decoration:none;flex:1;background:none;border:0;padding:8px 0 9px;font:inherit;font-size:12px;font-weight:600;color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px}
 nav a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
