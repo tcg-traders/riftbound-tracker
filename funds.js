@@ -1,0 +1,52 @@
+/* Card facts and fund definitions, shared by the website (app.js) and the page builder (build.js). */
+var Funds = (function () {
+  var C = typeof Core !== "undefined" ? Core : require("./core.js");
+
+  function slugify(s) { return s.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
+  function slug(c) { return slugify(c.n) + "-" + c.id.split(":")[0]; }
+  function champion(n) { var i = n.indexOf(","); return i > 0 ? n.slice(0, i).replace("Rek'sai", "Rek'Sai") : ""; }
+  function version(n) {
+    return /Signature\)/.test(n) ? "Signature" : /\(Metal\)/.test(n) ? "Metal" : /Overnumbered\)/.test(n) ? "Overnumbered" : /\(Alternate Art\)/.test(n) ? "Alternate art" : "";
+  }
+
+  // latest.json + series.json -> { dates, cards, sets }
+  function prepare(latest, series) {
+    var dates = series.dates, rel = {};
+    latest.sets.forEach(function (s) { rel[s.name] = s.published; });
+    var cards = latest.cards.filter(function (c) { return series.s[c.id]; });
+    cards.forEach(function (c) {
+      c.h = C.unpack(series.s[c.id], dates.length); c.rel = rel[c.s]; c.f = C.settled(c.h, dates, c.rel);
+      c.v = version(c.n); c.ch = champion(c.n); c.slug = slug(c);
+    });
+    var sets = latest.sets.slice().sort(function (a, b) { return a.published < b.published ? 1 : -1; })
+      .map(function (s) { return s.name; }).filter(function (n) { return cards.some(function (c) { return c.s === n; }); });
+    return { dates: dates, cards: cards, sets: sets, released: rel };
+  }
+
+  function build(CARDS, SETS) {
+    var out = [];
+    function add(f) {
+      f.cards = CARDS.filter(f.test);
+      var held = f.cards.filter(function (c) { return c.p >= (f.min == null ? 1 : f.min) && c.p < (f.max || Infinity); }).length;
+      if (held >= (f.least || 5)) out.push(f);
+    }
+    var any = function () { return true; };
+    add({ id: "market", g: "Market", name: "Total Market", d: "Every tracked card worth $1 or more", test: any });
+    add({ id: "top50", g: "Market", name: "Rift 50", d: "The 50 most valuable cards, reselected each month", test: any, top: 50 });
+    SETS.forEach(function (s) { add({ id: "set:" + s, set: s, g: "By set", name: s, d: "Cards from " + s, startShare: 0.4, test: function (c) { return c.s === s; } }); });
+    var rars = []; CARDS.forEach(function (c) { if (rars.indexOf(c.r) < 0) rars.push(c.r); });
+    rars.forEach(function (r) { add({ id: "rarity:" + r, g: "By rarity", name: r, d: r + " cards from every set", test: function (c) { return c.r === r; } }); });
+    ["Signature", "Metal", "Overnumbered", "Alternate art"].forEach(function (v) { add({ id: "version:" + v, g: "By version", name: v, d: v + " versions from every set", test: function (c) { return c.v === v; } }); });
+    [["Under $10", 1, 10], ["$10 to $50", 10, 50], ["$50 to $250", 50, 250], ["$250 and up", 250, null]].forEach(function (t) {
+      add({ id: "price:" + t[0], g: "By price", name: t[0], d: "Cards in this price band when each month begins" + (t[1] === 1 ? " ($1 minimum)" : ""), test: any, min: t[1], max: t[2] });
+    });
+    var ch = {}; CARDS.forEach(function (c) { if (c.ch) ch[c.ch] = 1; });
+    Object.keys(ch).sort().forEach(function (n) { add({ id: "champion:" + n, g: "By champion", name: n, d: "Every tracked " + n + " card", least: 4, test: function (c) { return c.ch === n; } }); });
+    return out;
+  }
+  function levels(f, dates, weight) {
+    return C.fund(f.cards.map(function (c) { return c.f; }), dates, { weight: weight, min: f.min, max: f.max, top: f.top, startShare: f.startShare });
+  }
+  return { slugify: slugify, slug: slug, prepare: prepare, build: build, levels: levels };
+})();
+if (typeof module !== "undefined") module.exports = Funds;

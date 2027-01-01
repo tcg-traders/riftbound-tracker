@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each person can read and change only their own watchlist.
+    match /watchlists/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['cards'])
+        && request.resource.data.cards is map
+        && request.resource.data.cards.size() <= 300;
+    }
+  }
+}

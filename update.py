@@ -18,8 +18,7 @@ START = "2024-02-08"                    # first day in TCGCSV's archive
 EMPTY_RUN = 14       # this many days in a row without prices means Riftbound wasn't listed yet
 ARCHIVE = "https://tcgcsv.com/archive/tcgplayer/prices-{}.ppmd.7z"
 PACE = 50           # seconds between archive downloads; TCGCSV throttles anything much faster
-# A push should republish quickly; the daily and by-hand runs have time to fill in past days.
-MINUTES = 5 if os.environ.get("GITHUB_EVENT_NAME") == "push" else 330
+MINUTES = 330       # longest time one run spends filling in past days
 DATA = "data"
 HIST = f"{DATA}/history"
 

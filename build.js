@@ -1,0 +1,166 @@
+/* Builds the published site in _site/: the app, one page per card and set, the weekly recaps, and a sitemap.
+   Run by the daily job after update.py. Needs the "sharp" package for recap images. */
+const fs = require("fs"), path = require("path"), crypto = require("crypto");
+const Core = require("./core.js"), Funds = require("./funds.js"), { AFFILIATE_PREFIX } = require("./config.js");
+const OUT = "_site", NAME = "Riftbound Price Tracker", RECAPS_FROM = "2026-12-04"; // recaps cover each week ending Friday
+const [owner, repo] = (process.env.GITHUB_REPOSITORY || "tcg-traders/riftbound-tracker").split("/");
+const SITE = process.env.SITE_URL || `https://${owner.toLowerCase()}.github.io/${repo}/`; // set SITE_URL when you move to your own domain
+
+const read = f => JSON.parse(fs.readFileSync(f, "utf8"));
+const latest = read("data/latest.json"), D = Funds.prepare(latest, read("data/series.json"));
+const { dates, cards, sets, released } = D, today = dates[dates.length - 1];
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = n => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+const day = (d, y = true) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", ...(y && { year: "numeric" }), timeZone: "UTC" });
+const num = x => Math.abs(x).toFixed(Math.abs(x) >= 100 ? 0 : 1);
+const sign = x => (+x.toFixed(1) > 0 ? "+" : +x.toFixed(1) < 0 ? "-" : "") + num(x) + "%";
+const chg = x => x == null ? '<span class="chg fl">–</span>' : `<span class="chg ${+x.toFixed(1) > 0 ? "up" : +x.toFixed(1) < 0 ? "dn" : "fl"}">${+x.toFixed(1) > 0 ? "▲ +" : +x.toFixed(1) < 0 ? "▼ -" : ""}${num(x)}%</span>`;
+const inWords = x => +x.toFixed(1) === 0 ? "unchanged" : (x > 0 ? "up " : "down ") + num(x) + "%";
+const https = u => /^https:\/\//.test(u || "") ? u : "";
+const buyUrl = u => AFFILIATE_PREFIX ? AFFILIATE_PREFIX + encodeURIComponent(u) : u;
+const DISCLOSURE = AFFILIATE_PREFIX ? '<div class="banner">This site earns a commission when you buy through its TCGplayer links.</div>' : "";
+
+/* ---------- page shell ---------- */
+const shell = fs.readFileSync("index.html", "utf8");
+const ASSETS = ["style.css", "config.js", "core.js", "funds.js", "watchlist.js", "app.js"];
+const V = crypto.createHash("sha1").update(ASSETS.map(f => fs.readFileSync(f)).join()).digest("hex").slice(0, 8);
+const urls = [];
+function write(p, text) { const f = path.join(OUT, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); }
+function page(p, o) { // p: "" or "card/x/"; o: title, desc, main, after, image, app, hidden
+  const up = o.up || "../".repeat(p.split("/").length - 1) || "./", url = SITE + p, title = o.title ? `${o.title} | ${NAME}` : NAME;
+  const head = o.hidden ? '<meta name="robots" content="noindex">\n' : `<meta name="description" content="${esc(o.desc)}">
+<link rel="canonical" href="${esc(url)}">
+<meta property="og:title" content="${esc(o.title || NAME)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:type" content="website">${o.image ? `<meta property="og:image" content="${esc(o.image)}"><meta name="twitter:card" content="${o.wide ? "summary_large_image" : "summary"}">` : ""}
+`;
+  const foot = [...sets.map(s => `<a href="${up}set/${Funds.slugify(s)}/">${esc(s)}</a>`), `<a href="${up}recap/">Weekly recap</a>`, `<a href="${up}privacy/">Privacy</a>`].join(" · ");
+  let h = shell.replace("<!--head-->", () => head).replace(/<title>.*?<\/title>/, () => `<title>${esc(title)}</title>`)
+    .replace(/<main id="app">.*?<\/main>/s, () => `<main id="app">${o.main}</main>${o.after || ""}`).replace("<!--links-->", () => foot).replace('<div id="ad"></div>', () => `<div id="ad">${DISCLOSURE}</div>`)
+    .replace('class="brand" href="./"', `class="brand" href="${up}"`).replace(/href="#\//g, `href="${up}#/`);
+  for (const a of ASSETS) h = h.replace(`"${a}"`, `"${up}${a}?v=${V}"`);
+  if (o.app === false) h = h.replace(/<script src=.*<\/script>\n/g, "").replace('<div class="sub" id="sub">&nbsp;</div>', "");
+  write(p + (p.endsWith(".html") ? "" : "index.html"), h);
+  if (!o.hidden) urls.push([url, o.date || today]);
+}
+
+/* ---------- small static chart, replaced by the interactive one when the app loads ---------- */
+function curve(s, w, h, pad = 4) {
+  const pts = s.map((v, i) => [i, v]).filter(p => p[1] != null); if (pts.length < 2) return "";
+  const lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1])), i0 = pts[0][0], n = s.length - 1 - i0;
+  return pts.map(([i, v], k) => (k ? "L" : "M") + (pad + (w - 2 * pad) * (i - i0) / n).toFixed(1) + " " + (pad + (h - 2 * pad) * (1 - (v - lo) / (hi - lo || 1))).toFixed(1)).join("");
+}
+
+/* ---------- card pages ---------- */
+const byChamp = {}; cards.forEach(c => { if (c.ch) (byChamp[c.ch] = byChamp[c.ch] || []).push(c); });
+const links = (list, up, sets) => `<ul class="links">${list.map(c => `<li><a href="${up}card/${c.slug}/">${esc(c.n)}</a> <span class="meta">${sets ? esc(c.s) + " · " : ""}${money(c.p)}</span></li>`).join("")}</ul>`;
+const WINDOWS = [["1 week", 7], ["1 month", 30], ["3 months", 91], ["6 months", 182], ["1 year", 365]];
+const slugs = new Set();
+for (const c of cards) {
+  if (slugs.has(c.slug)) throw new Error("Two cards share the address " + c.slug);
+  slugs.add(c.slug);
+  const moves = WINDOWS.map(([n, d]) => [n, Core.change(c.h, Core.startIndex(dates, d)), dates.length > d]).filter(m => m[1].pct != null && !m[1].partial && m[2]);
+  const all = Core.stats(c.h, 0), first = dates[Core.change(c.h, 0).at], month = moves.find(m => m[0] === "1 month"), up = "../../";
+  const main = `<div class="head">${https(c.img) ? `<img alt="${esc(c.n)}" src="${esc(c.img)}" width="120">` : ""}<div><h1 class="title">${esc(c.n)}</h1><p class="meta"><a href="${up}set/${Funds.slugify(c.s)}/">${esc(c.s)}</a> · ${esc(c.r)}</p><div class="big">${money(c.p)}</div><a class="cta" href="${esc(buyUrl(c.u))}" target="_blank" rel="noopener nofollow${AFFILIATE_PREFIX ? " sponsored" : ""}">Buy on TCGplayer</a></div></div>
+<p>${esc(c.n)} from ${esc(c.s)} has a TCGplayer market price of ${money(c.p)} as of ${day(today)}${month ? `, ${inWords(month[1].pct)} over the past month` : ""}. Since ${day(first)} it has ranged from ${money(all.low)} to ${money(all.high)}.</p>
+<section class="card hero"><svg viewBox="0 0 320 110" width="100%" role="img" aria-label="Price history since ${day(first)}"><path class="line" d="${curve(c.h, 320, 110)}"/></svg></section>
+${moves.length ? `<table><thead><tr><th>Period</th><th>Price then</th><th>Change</th></tr></thead><tbody>${moves.map(m => `<tr><td>${m[0]}</td><td>${money(c.h[m[1].at])}</td><td>${chg(m[1].pct)}</td></tr>`).join("")}</tbody></table>` : ""}
+${c.ch && byChamp[c.ch].length > 1 ? `<h2>Other ${esc(c.ch)} cards</h2>${links(byChamp[c.ch].filter(x => x !== c).slice(0, 24), up, true)}` : ""}`;
+  page(`card/${c.slug}/`, { title: `${c.n} price`, image: https(c.img), main, desc: `${c.n} (${c.s}) is ${money(c.p)} on TCGplayer as of ${day(today)}${month ? `, ${inWords(month[1].pct)} in a month` : ""}. Price history chart, highs and lows.` });
+}
+
+/* ---------- set pages ---------- */
+for (const s of sets) {
+  const list = cards.filter(c => c.s === s), sum = list.reduce((a, c) => a + c.p, 0), top = list[0];
+  page(`set/${Funds.slugify(s)}/`, {
+    title: `${s} card prices`, image: https(top.img), desc: `Prices and history for ${list.length} ${s} cards. The most valuable is ${top.n} at ${money(top.p)}.`,
+    main: `<h1 class="title">${esc(s)} card prices</h1><p>${list.length} tracked cards worth ${money(sum)} in total, one of each, as of ${day(today)}.</p>`,
+    after: `<section id="setlist"><h2>Every tracked ${esc(s)} card</h2>${links(list, "../../")}</section>`
+  });
+}
+
+/* ---------- weekly recap ---------- */
+const funds = Funds.build(cards, sets), at = (s, k) => s.slice(0, k + 1);
+function recap(k) { // k: position of the Friday
+  const ds = dates.slice(0, k + 1), w = Core.startIndex(ds, 7);
+  const move = f => { const x = Core.change(at(f.lv, k), w); return x.pct == null || x.partial ? null : x.pct; };
+  const mk = funds.find(f => f.id === "market"), t50 = funds.find(f => f.id === "top50");
+  const byMove = list => list.map(f => [f.name, move(f)]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
+  const mov = cards.filter(c => c.f[w] >= 10 && c.h[k] != null).map(c => [c, (c.h[k] / c.h[w] - 1) * 100]).sort((a, b) => b[1] - a[1]);
+  return {
+    date: dates[k], from: dates[w], market: move(mk), top50: move(t50), line: at(mk.lv, k).slice(Core.startIndex(ds, 91)),
+    sets: byMove(funds.filter(f => f.set && !/promo|bundle|proving/i.test(f.set))).slice(0, 6), k,
+    up: mov.filter(x => x[1] > 0).slice(0, 3), down: mov.filter(x => x[1] < 0).reverse().slice(0, 3)
+  };
+}
+const fit = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
+function picture(r) {
+  const col = x => x == null ? "#93a8ac" : +x.toFixed(1) > 0 ? "#4cd68a" : +x.toFixed(1) < 0 ? "#ff7a7a" : "#93a8ac", F = 'font-family="Inter, DejaVu Sans, sans-serif"';
+  const t = (x, y, s, size, o = {}) => `<text x="${x}" y="${y}" ${F} font-size="${size}" fill="${o.c || "#e6efee"}" font-weight="${o.w || 400}" text-anchor="${o.a || "start"}">${esc(s)}</text>`;
+  const tile = (x, label, v) => `<rect x="${x}" y="210" width="510" height="170" rx="22" fill="#112429"/>` + t(x + 32, 264, label, 30, { c: "#93a8ac" }) + t(x + 32, 346, v == null ? "–" : sign(v), 68, { c: col(v), w: 700 });
+  const rows = (x, title, list, name, val) => t(x, 712, title, 32, { w: 700 }) + list.map((e, i) => t(x, 768 + i * 48, fit(name(e), 21), 29) + t(x + 510, 768 + i * 48, sign(val(e)), 29, { c: col(val(e)), w: 600, a: "end" })).join("");
+  const split = n => { const m = /^(.*?)((?: \([^)]*\))*)$/.exec(n.replace(/ \(Foil\)$/, "")); return [m[1], m[2].replace(/[()]/g, " ").trim().replace(/ {2,}/g, ", ")]; };
+  const mover = (x, title, list) => t(x, 968, title, 32, { w: 700 }) + list.map(([c, v], i) => { const [n, ver] = split(c.n), y = 1030 + i * 88; return t(x, y, fit(n, 26), 28) + t(x + 510, y, sign(v), 29, { c: col(v), w: 600, a: "end" }) + t(x, y + 34, fit(money(c.h[r.k]) + (ver ? " · " + ver : ""), 42), 22, { c: "#93a8ac" }); }).join("");
+  const half = Math.ceil(r.sets.length / 2), line = curve(r.line, 1060, 190, 6);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1350" viewBox="0 0 1200 1350"><rect width="1200" height="1350" fill="#0a171c"/>
+${t(70, 110, "Riftbound market recap", 58, { w: 700 })}${t(70, 162, `Week ending ${day(r.date)}`, 32, { c: "#93a8ac" })}${tile(70, "Total Market", r.market)}${tile(620, "Rift 50", r.top50)}
+<g transform="translate(70,420)"><path d="${line}" fill="none" stroke="#3fd0c9" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g>${t(70, 640, "Total Market, past 3 months", 24, { c: "#93a8ac" })}
+${r.sets.length ? rows(70, "Sets this week", r.sets.slice(0, half), e => e[0], e => e[1]) + rows(620, "", r.sets.slice(half), e => e[0], e => e[1]) : ""}
+<line x1="70" x2="1130" y1="902" y2="902" stroke="#1f373d" stroke-width="2"/>${mover(70, "Biggest gainers", r.up)}${mover(620, "Biggest drops", r.down)}
+${t(70, 1326, SITE.replace(/^https:\/\/|\/$/g, ""), 24, { c: "#3fd0c9", w: 600 })}${t(1130, 1326, "Cards $10+. Unofficial fan project.", 20, { c: "#93a8ac", a: "end" })}</svg>`;
+}
+function captions(r, url) {
+  const nm = c => c.n.replace(/ \(Foil\)$/, ""), one = ([c, v]) => `${nm(c)}: ${sign(v)} to ${money(c.h[r.k])}`;
+  const long = [`Riftbound market recap, week ending ${day(r.date)}`, "", `Total Market: ${r.market == null ? "–" : sign(r.market)}`, `Rift 50 (most valuable cards): ${r.top50 == null ? "–" : sign(r.top50)}`, "",
+    ...(r.sets.length ? ["Sets:", ...r.sets.map(e => `- ${e[0]}: ${sign(e[1])}`), ""] : []), ...(r.up.length ? ["Biggest gainers:", ...r.up.map(x => "- " + one(x)), ""] : []), ...(r.down.length ? ["Biggest drops:", ...r.down.map(x => "- " + one(x)), ""] : []), `Charts and full history: ${url}`].join("\n");
+  let short = `Riftbound this week: market ${r.market == null ? "flat" : sign(r.market)}, Rift 50 ${r.top50 == null ? "flat" : sign(r.top50)}.`;
+  for (const [l, x] of [["Top gainer", r.up[0]], ["Biggest drop", r.down[0]]]) if (x) { const add = `\n${l}: ${nm(x[0])} ${sign(x[1])}`; if ((short + add).length < 230) short += add; } // links count as 23 on X
+  return { long, short: short + "\n" + url };
+}
+async function recaps() {
+  funds.forEach(f => { f.lv = Funds.levels(f, dates, "equal"); });
+  const fridays = dates.map((d, k) => [d, k]).filter(([d, k]) => d >= RECAPS_FROM && new Date(d + "T12:00:00Z").getUTCDay() === 5 && k >= 7).reverse();
+  const sharp = fridays.length ? require("sharp") : null;
+  for (let i = 0; i < fridays.length; i++) {
+    const r = recap(fridays[i][1]), p = `recap/${r.date}/`, url = SITE + p, cap = captions(r, url);
+    write(p + "recap.png", await sharp(Buffer.from(picture(r))).png({ compressionLevel: 9 }).toBuffer());
+    const list = (title, l) => l.length ? `<h2>${title}</h2><table><tbody>${l.map(([c, v]) => `<tr><td><a href="UP/card/${c.slug}/">${esc(c.n)}</a></td><td>${money(c.h[r.k])}</td><td>${chg(v)}</td></tr>`).join("")}</tbody></table>` : "";
+    const body = up => `<h1 class="title">Riftbound market recap, week ending ${day(r.date)}</h1>
+<p>The Total Market index was ${r.market == null ? "flat" : inWords(r.market)} this week, and the Rift 50, the 50 most valuable cards, was ${r.top50 == null ? "flat" : inWords(r.top50)}.</p>
+<img class="shot" src="${up}${p}recap.png" width="1200" height="1350" alt="Riftbound market recap for the week ending ${day(r.date)}">
+<a class="more" href="${up}${p}recap.png" download="riftbound-recap-${r.date}.png">Download the image</a>
+${list("Biggest gainers", r.up)}${list("Biggest drops", r.down)}${r.sets.length ? `<h2>Sets this week</h2><table><tbody>${r.sets.map(e => `<tr><td><a href="UP/set/${Funds.slugify(e[0])}/">${esc(e[0])}</a></td><td>${chg(e[1])}</td></tr>`).join("")}</tbody></table>` : ""}
+<p class="meta">Gainers and drops were worth $10 or more a week earlier. Fund changes put the same dollars in each card.</p>
+<details><summary>Share this recap</summary><label>For Reddit or Discord<textarea readonly id="long">${esc(cap.long)}</textarea></label><button class="more" data-copy="long">Copy</button><label>For X<textarea readonly id="short">${esc(cap.short)}</textarea></label><button class="more" data-copy="short">Copy</button></details>`.replaceAll("UP/", up);
+    const after = `<script>document.addEventListener("click",function(e){var i=e.target.dataset&&e.target.dataset.copy;if(!i)return;var t=document.getElementById(i);t.select();navigator.clipboard.writeText(t.value).then(function(){e.target.textContent="Copied"},function(){document.execCommand("copy");e.target.textContent="Copied"})})</script>`;
+    const o = { title: `Market recap, ${day(r.date)}`, desc: `Riftbound card market for the week ending ${day(r.date)}: Total Market ${r.market == null ? "flat" : inWords(r.market)}, Rift 50 ${r.top50 == null ? "flat" : inWords(r.top50)}.`, image: url + "recap.png", wide: true, app: false, date: r.date, after };
+    page(p, { ...o, main: body("../../") });
+    if (!i) page("recap/", { ...o, title: "Weekly market recap", main: body("../") + (fridays.length > 1 ? `<h2>Earlier recaps</h2><ul class="links">${fridays.slice(1).map(f => `<li><a href="${f[0]}/">Week ending ${day(f[0])}</a></li>`).join("")}</ul>` : "") });
+  }
+  if (!fridays.length) page("recap/", { title: "Weekly market recap", desc: "A weekly recap of the Riftbound card market.", app: false, main: '<h1 class="title">Weekly market recap</h1><p>The first recap appears on Friday.</p>' });
+  return fridays.length;
+}
+
+/* ---------- privacy, home, app files ---------- */
+page("privacy/", {
+  title: "Privacy", desc: "What this site stores and how to delete it.", app: false, main: `<h1 class="title">Privacy</h1>
+<p>You can use every chart without an account.</p>
+<h2>Without an account</h2><p>Your watchlist and saved funds stay in your own browser. They aren’t sent to us. Clearing your browser data removes them.</p>
+<h2>With an account</h2><p>If you sign in, we store your email address, sign-in details and watchlist (the cards, the day you added each one, and its price that day). We use them only to sign you in and show your list on your devices. We don’t sell them or use them for ads, and we don’t send marketing email.</p>
+<p>Accounts run on Google Firebase, which stores this data and keeps sign-in records such as IP addresses. We never see your password. Signing in with Google also shares your name and profile picture with Firebase. See <a href="https://firebase.google.com/support/privacy">Firebase’s privacy information</a>.</p>
+<h2>Deleting your data</h2><p>Open <a href="../#/watchlist">Watchlist</a> while signed in and choose <b>Delete my account</b>. Your account and saved list are deleted right away. Firebase may keep backups and logs for a limited time.</p>
+<h2>Other services</h2><p>The site is hosted by GitHub Pages, and card pictures load from TCGplayer, so both receive your IP address. Links to TCGplayer may be affiliate links, which let TCGplayer see that you came from this site.</p>
+<h2>Children</h2><p>Accounts are for people 13 and older.</p>
+<h2>Questions</h2><p>Open an issue on <a href="https://github.com/${esc(owner)}/${esc(repo)}/issues">GitHub</a>. Issues are public, so don’t include private details.</p><p class="meta">Last updated December 31, 2026.</p>`
+});
+const topCards = cards.slice(0, 30);
+page("", {
+  desc: `Daily prices, price history charts and index funds for ${cards.length.toLocaleString("en-US")} Riftbound cards.`,
+  main: `<h1 class="title">Riftbound card prices and index funds</h1><p>Daily price charts for ${cards.length.toLocaleString("en-US")} Riftbound cards, updated ${day(today)}.</p><h2>Most valuable cards</h2>${links(topCards, "", true)}`
+});
+// Any other address: the app works out what was meant, for example a card whose name has changed.
+page("404.html", { title: "Page not found", hidden: true, up: new URL(SITE).pathname, main: '<div class="empty">Loading…</div>' });
+for (const f of ASSETS) write(f, fs.readFileSync(f));
+for (const f of ["latest.json", "series.json"]) write("data/" + f, fs.readFileSync("data/" + f));
+recaps().then(n => {
+  write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${esc(u[0])}</loc><lastmod>${u[1]}</lastmod></url>`).join("\n")}\n</urlset>\n`);
+  console.log(`${urls.length} pages: ${cards.length} cards, ${sets.length} sets, ${n} recaps`);
+}).catch(e => { console.error(e); process.exit(1); });
