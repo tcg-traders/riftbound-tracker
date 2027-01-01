@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """Pull Riftbound prices from TCGCSV (a daily mirror of TCGplayer data), keep a
-daily price history, and build the two files the website reads:
-  data/latest.json  one entry per tracked card
+daily price history, and build the three files the website reads:
+  data/latest.json  one entry per card and sealed product, plus sets on the way
+  data/text.json    rules text by product number
   data/series.json  every card's daily price, as far back as TCGCSV has one
 Raw history lives in data/history/YYYY-MM.json. Days missing from it are filled
 once from TCGCSV's archive and never downloaded again, as TCGCSV asks.
 Standard library only, plus the 7z program for the archive."""
-import glob, json, os, shutil, subprocess, sys, tempfile, time
+import glob, html, json, os, re, shutil, subprocess, sys, tempfile, time
 import datetime as dt
 import urllib.request, urllib.error
 
 BASE = "https://tcgcsv.com/tcgplayer"
 HEADERS = {"User-Agent": "riftbound-price-tracker/2.0"}
 CATEGORY_MATCH = "riftbound"            # matched against TCGCSV category names
-EXCLUDE_RARITIES = {"common", "uncommon"}  # everything else is kept; promo sets keep all cards
 START = "2024-02-08"                    # first day in TCGCSV's archive
 EMPTY_RUN = 14       # this many days in a row without prices means Riftbound wasn't listed yet
 ARCHIVE = "https://tcgcsv.com/archive/tcgplayer/prices-{}.ppmd.7z"
@@ -172,9 +172,31 @@ def ext(product):
     return {(e.get("name") or "").lower(): e.get("value") for e in product.get("extendedData", [])}
 
 
+def plain(text):
+    """Rules text without TCGplayer's HTML. Line breaks stay."""
+    text = re.sub(r"<br\s*/?>|</p>", "\n", text or "", flags=re.I)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text)).replace("\r", "")
+    return re.sub(r"\n{2,}", "\n", re.sub(r"[ \t]+", " ", text)).strip()
+
+
+def number(v):
+    return int(v) if re.fullmatch(r"\d{1,2}", v or "") else None
+
+
+def facts(x):
+    """What players filter by. Empty values are left out to keep the file small."""
+    out = {"no": x.get("number"), "d": [d for d in (x.get("domain") or "").split(";") if d and d != "None"],
+           "t": x.get("card type"), "e": number(x.get("energy cost")), "w": number(x.get("power cost")),
+           "m": number(x.get("might")), "g": [t.strip() for t in (x.get("tag") or "").split(";") if t.strip()]}
+    if out["t"] and "unit" not in out["t"].lower():
+        out["m"] = None  # spells list a Might of 0
+    return {k: v for k, v in out.items() if v not in (None, "", [])}
+
+
 def fetch_cards(cat):
     groups = (get(f"{BASE}/{cat}/groups") or {}).get("results", [])
-    cards, sets, raw = {}, [], {}
+    cards, sets, raw, sealed, text, soon = {}, [], {}, {}, {}, []
+    today = dt.datetime.now(dt.timezone.utc).date().isoformat()
     for g in groups:
         gid, gname = g["groupId"], g["name"]
         prods = (get(f"{BASE}/{cat}/{gid}/products") or {}).get("results", [])
@@ -189,13 +211,19 @@ def fetch_cards(cat):
             x = ext(p)
             rarity = (x.get("rarity") or "").strip()
             if not rarity and "number" not in x:
-                continue  # sealed product or accessory, not a card
+                for pr in pmap.get(p["productId"], []):  # sealed product or accessory, not a card
+                    if pr.get("marketPrice"):
+                        cid = f'{p["productId"]}:{pr.get("subTypeName") or "Normal"}'
+                        sealed[cid] = {"id": cid, "n": p["name"], "s": gname, "p": round(pr["marketPrice"], 2),
+                                       "img": p.get("imageUrl") or "", "u": p.get("url") or ""}
+                continue
             if rarity.lower() == "none":
                 if not promo_set:
                     continue  # double-sided token
                 rarity = ""
-            if rarity.lower() in EXCLUDE_RARITIES and not promo_set:
-                continue
+            words = plain(x.get("description"))
+            if words:
+                text[str(p["productId"])] = words
             for pr in pmap.get(p["productId"], []):
                 price = pr.get("marketPrice")
                 if not price:
@@ -210,10 +238,14 @@ def fetch_cards(cat):
                     "p": round(price, 2),
                     "img": p.get("imageUrl") or "",
                     "u": p.get("url") or f'https://www.tcgplayer.com/product/{p["productId"]}',
+                    **facts(x),
                 }
+        when = (g.get("publishedOn") or "")[:10]
+        if when > today:
+            soon.append({"name": gname, "date": when})
         if any(c["s"] == gname for c in cards.values()):
-            sets.append({"name": gname, "published": (g.get("publishedOn") or "")[:10]})
-    return cards, sets, raw
+            sets.append({"name": gname, "published": when, "code": g.get("abbreviation") or ""})
+    return cards, sets, raw, sealed, text, soon
 
 
 def build_series(cards, days):
@@ -242,7 +274,7 @@ def main():
     os.makedirs(HIST, exist_ok=True)
     now = dt.datetime.now(dt.timezone.utc)
     cat = riftbound_category()
-    cards, sets, raw = fetch_cards(cat)
+    cards, sets, raw, sealed, text, soon = fetch_cards(cat)
     if len(cards) < 20:
         sys.exit(f"Only {len(cards)} cards fetched; keeping previous data")
     days = load_history()
@@ -254,15 +286,17 @@ def main():
         os.remove(f"{DATA}/history.json")  # replaced by data/history/
 
     save(f"{DATA}/latest.json", {
-        "updated": now.isoformat(timespec="minutes"), "date": today, "sets": sets,
+        "updated": now.isoformat(timespec="minutes"), "date": today, "sets": sets, "soon": sorted(soon, key=lambda x: x["date"]),
         "cards": sorted(cards.values(), key=lambda c: -c["p"]),
+        "sealed": sorted(sealed.values(), key=lambda c: -c["p"]),
     })
-    save(f"{DATA}/series.json", build_series(cards, days))
+    save(f"{DATA}/text.json", text)
+    save(f"{DATA}/series.json", build_series({**cards, **sealed}, days))
 
     counts = {}
     for c in cards.values():
         counts[c["r"]] = counts.get(c["r"], 0) + 1
-    print(f"{len(cards)} cards in {len(sets)} sets, {len(days)} days. Rarities kept: {counts}")
+    print(f"{len(cards)} cards and {len(sealed)} sealed products in {len(sets)} sets, {len(days)} days. Rarities kept: {counts}")
 
 
 if __name__ == "__main__":
