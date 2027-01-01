@@ -10,7 +10,7 @@ var Funds = (function () {
     return /Signature\)/.test(n) ? "Signature" : /\(Metal\)/.test(n) ? "Metal" : /Overnumbered\)/.test(n) ? "Overnumbered" : /\(Alternate Art\)/.test(n) ? "Alternate art" : "";
   }
 
-  function picture(c) { var pid = c.id.split(":")[0], u = P.url(pid, 400); if (u) { c.img = u; c.large = P.url(pid, 744); c.standin = true; } }
+  function picture(c) { var pid = c.id.split(":")[0], u = P.url(pid, 400); if (u) { c.img = u; c.large = P.url(pid, 744); c.standin = c.sealed ? "Shows the single box. This product is a case of them." : /\/\//.test(c.n) ? "Shows one side of this double-sided token." : "Shows the card’s regular printing. We don’t have a picture of this exact version."; } }
 
   // latest.json + series.json -> { dates, cards, sets }
   function prepare(latest, series) {
@@ -29,7 +29,7 @@ var Funds = (function () {
       .map(function (s) { return s.name; }).filter(function (n) { return cards.some(function (c) { return c.s === n; }); });
     var sealed = (latest.sealed || []).filter(function (c) { return series.s[c.id]; });
     sealed.forEach(function (c) {
-      c.slug = slug(c); c.sealed = true; c.h = C.unpack(series.s[c.id], dates.length); c.f = c.h; c.r = "Sealed"; c.v = c.ch = c.t = ""; c.d = []; c.g = []; c.base = c.n;
+      c.sealed = true; picture(c); c.slug = slug(c); c.h = C.unpack(series.s[c.id], dates.length); c.f = c.h; c.r = "Sealed"; c.v = c.ch = c.t = ""; c.d = []; c.g = []; c.base = c.n;
     });
     return { dates: dates, cards: cards, sets: sets, released: rel, sealed: sealed, soon: latest.soon || [] };
   }

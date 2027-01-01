@@ -87,7 +87,14 @@ var Pictures = (function () {
     "726193": "18aa7cab082fd0e293260bcf480a1a76d12b64d9",
     "726194": "eb04c39763de8fb8e56153d1f0e4f799e15dced9"
   };
-  function url(pid, w) { return M[pid] ? "https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/" + M[pid] + "-744x1039.png?accountingTag=RB&auto=format&q=80&w=" + w : ""; }
+  // from Riot's Vendetta overview article, since the gallery doesn't list this token
+  var NEWS = { "723244": "d8f215ab4333ecef02a472d817beada5f20d0e4f" };
+  // a case of several boxes -> the single box inside it, which TCGplayer does have a picture of
+  var BOX = { "663920": "635460", "678131": "678130" };
+  function url(pid, w) {
+    if (BOX[pid]) return "https://tcgplayer-cdn.tcgplayer.com/product/" + BOX[pid] + (w > 400 ? "_in_1000x1000.jpg" : "_200w.jpg");
+    var h = M[pid] || NEWS[pid]; return h ? "https://cmsassets.rgpub.io/sanity/images/dsfx7636/" + (M[pid] ? "game_data_live/" : "news_live/") + h + "-744x1039.png?accountingTag=RB&auto=format&q=80&w=" + w : "";
+  }
   return { url: url };
 })();
 if (typeof module !== "undefined") module.exports = Pictures;
