@@ -6,7 +6,6 @@ var Pictures = (function () {
     "662892": "ffe064e002d3b9a366748eb85102a769b2545835",
     "662894": "f57c14381b126e9f5a7b5bc4913151cb24c14fc3",
     "662895": "5b9a904048b7fb936377844ec2d31564b7fedf81",
-    "662901": "35ec6fdd2124324bb7052cba31c8c44f2e98f3ae",
     "663004": "64b9df938587aa93a3d0769a349d9b0cc6942dc2",
     "678181": "34661f9fff9e12addbfa320a88b794fcffd6652f",
     "678182": "f420625850dc43c96e29b6d85b6581c7ccb6126c",
@@ -26,8 +25,6 @@ var Pictures = (function () {
     "689188": "c6ddf49d7249bc8ac194fd9b194bfcb8857a4466",
     "694609": "c14db2ae064ccee80d8ec373f9fe9b4f44776e3e",
     "694610": "3f314cea0c05d2ea274a81d723299e4e20b2ebde",
-    "694650": "10804d84483e8813a6b5277e4527ac148bbabdd0",
-    "694651": "402fa10965dbee64aa1ddef654e4b9d9a5ccd28e",
     "696614": "e0337944fa56c357ab3b9a822064a8f58ead8315",
     "696615": "6d78f8e8cf237cc19a8546184501d4be97df29fd",
     "696616": "34661f9fff9e12addbfa320a88b794fcffd6652f",
@@ -36,18 +33,12 @@ var Pictures = (function () {
     "696619": "402fa10965dbee64aa1ddef654e4b9d9a5ccd28e",
     "696689": "b00d922d62daca19190e13149fe3cf725c900330",
     "696700": "653e9b8fc4989bba59aa7ade4e0c33ffd5596e5a",
-    "697492": "402fa10965dbee64aa1ddef654e4b9d9a5ccd28e",
-    "697496": "10804d84483e8813a6b5277e4527ac148bbabdd0",
     "701526": "949a2e43263a9fe0d957595325c7e2ebe06bf85f",
     "702608": "949a2e43263a9fe0d957595325c7e2ebe06bf85f",
-    "709313": "33df1c56c6e76f9cb783c19161f16fcdbdc20f98",
-    "709314": "71e7d71ebadb81ccad7ca4cb8b3fb85d2f5fd4bf",
     "709734": "2f7f3759c59746486a5f91b8452302fa59eddde6",
     "709741": "93a194c0c1f055c0b3bc3c0717cbe488749fed92",
     "709742": "a7b3cb9f4175e71bc8fb60e69c55a0ea3f26fe8f",
     "709744": "464b4e2edfd526a3b72a80ab05bc9630b7057c22",
-    "709745": "3313c73c5b31daa482073bfefbf4d2255a89d7d0",
-    "709747": "3861fc566891a70c21cf3d3075adec716deb7080",
     "709917": "08b9ccf225fc2ae9eb9b5668e5361b09789210ee",
     "709918": "e566605fa989e12e91cd3d3e0b7985f7a8be8e74",
     "713483": "86fccf469e67fb89312e0c860842e2801a8b12e7",
@@ -91,10 +82,17 @@ var Pictures = (function () {
   var NEWS = { "723244": "d8f215ab4333ecef02a472d817beada5f20d0e4f" };
   // a case of several boxes -> the single box inside it, which TCGplayer does have a picture of
   var BOX = { "663920": "635460", "678131": "678130" };
+  // special-art runes whose artwork is the same as another set's printing
+  var SAME = { "694650": "680331", "694651": "680432", "697496": "737990", "697492": "737992" };
+  // Vendetta promo runes, cut out of Riot's picture of all six
+  var CUT = { "709745": "0,554,388,542", "709747": "406,553,388,543" };
   function url(pid, w) {
+    if (CUT[pid]) return "https://cmsassets.rgpub.io/sanity/images/dsfx7636/news_live/175b5d32ed9d011639985afeb49b02a24bc5b561-1200x1096.jpg?rect=" + CUT[pid] + "&auto=format&q=85&w=" + Math.min(w, 388);
+    if (SAME[pid]) return "https://tcgplayer-cdn.tcgplayer.com/product/" + SAME[pid] + (w > 400 ? "_in_1000x1000.jpg" : "_200w.jpg");
     if (BOX[pid]) return "https://tcgplayer-cdn.tcgplayer.com/product/" + BOX[pid] + (w > 400 ? "_in_1000x1000.jpg" : "_200w.jpg");
     var h = M[pid] || NEWS[pid]; return h ? "https://cmsassets.rgpub.io/sanity/images/dsfx7636/" + (M[pid] ? "game_data_live/" : "news_live/") + h + "-744x1039.png?accountingTag=RB&auto=format&q=80&w=" + w : "";
   }
-  return { url: url };
+  function note(pid) { return CUT[pid] ? "" : SAME[pid] ? "Same artwork, pictured from another set’s printing." : null; }
+  return { url: url, note: note };
 })();
 if (typeof module !== "undefined") module.exports = Pictures;

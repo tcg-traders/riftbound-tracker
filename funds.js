@@ -10,7 +10,7 @@ var Funds = (function () {
     return /Signature\)/.test(n) ? "Signature" : /\(Metal\)/.test(n) ? "Metal" : /Overnumbered\)/.test(n) ? "Overnumbered" : /\(Alternate Art\)/.test(n) ? "Alternate art" : "";
   }
 
-  function picture(c) { var pid = c.id.split(":")[0], u = P.url(pid, 400); if (u) { c.img = u; c.large = P.url(pid, 744); c.standin = c.sealed ? "Shows the single box. This product is a case of them." : /\/\//.test(c.n) ? "Shows one side of this double-sided token." : "Shows the card’s regular printing. We don’t have a picture of this exact version."; } }
+  function picture(c) { var pid = c.id.split(":")[0], u = P.url(pid, 400); if (u) { c.img = u; c.large = P.url(pid, 744); c.standin = P.note(pid) !== null ? P.note(pid) : c.sealed ? "Shows the single box. This product is a case of them." : /\/\//.test(c.n) ? "Shows one side of this double-sided token." : "Shows the card’s regular printing. We don’t have a picture of this exact version."; } }
 
   // latest.json + series.json -> { dates, cards, sets }
   function prepare(latest, series) {
